@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Assemble le site : python3 build.py  ->  dossier docs/ prêt à publier."""
+"""Assemble le site : python3 build.py  -> site prêt à publier à la racine."""
 import hashlib, os, shutil
-here=os.path.dirname(os.path.abspath(__file__)); S=os.path.join(here,'src'); D=os.path.join(here,'docs')
+here=os.path.dirname(os.path.abspath(__file__)); S=os.path.join(here,'src'); D=here
 tpl=open(os.path.join(S,'template.html'),encoding='utf-8').read()
 eng=open(os.path.join(S,'engine.js'),encoding='utf-8').read()
 html=tpl.replace('%%ENGINE%%','<script id="engine">'+eng+'</script>')
