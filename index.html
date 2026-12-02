@@ -333,7 +333,7 @@ body[data-tab=info] #status{display:none}
           <div id="ldir" role="group" aria-label="Sens"></div>
           <div class="days" id="ldays" role="group" aria-label="Jour"></div>
           <div class="mapbox lmap" id="lmap"><div class="ml">Chargement de la carte…</div></div>
-          <div class="ttwrap"><div class="tthead"><b>Horaires</b><span id="ttinfo"></span></div><div class="tt" id="tt"></div></div>
+          <div class="ttwrap"><div class="tthead"><b>Arrêts &amp; horaires</b><span id="ttinfo"></span></div><div id="stops"></div><details class="full"><summary>Voir le tableau complet</summary><div class="tt" id="tt"></div></details></div>
         </div>
       </section>
 
@@ -1229,7 +1229,7 @@ function mapSVG(j,a,b){
 }
 
 // ---------- lignes & horaires ----------
-const LS={route:null,line:null,dir:0,detail:null,ymd:null,map:null,mapReady:false,cur:null};
+const LS={showPast:false,route:null,line:null,dir:0,stopId:null,detail:null,ymd:null,map:null,mapReady:false,cur:null};
 function tabTo(w){
   $('#tabs').dataset.t=w; document.body.dataset.tab=w;
   ['route','lines','info'].forEach(k=>{ $('#tab-'+k).setAttribute('aria-selected',w===k); $('#pane-'+k).hidden=w!==k; });
@@ -1254,7 +1254,7 @@ function renderLineList(){
 $('#lfilter').addEventListener('input',renderLineList);
 $('#linelist').addEventListener('click',e=>{ const c=e.target.closest('.lcard'); if(c) openLine(c.dataset.r); });
 function openLine(id){
-  LS.route=id; LS.line=E.lines(feed).find(l=>l.id===id); LS.dir=0; LS.ymd=ymdOf($('#date').value);
+  LS.route=id; LS.line=E.lines(feed).find(l=>l.id===id); LS.dir=0; LS.stopId=null; LS.showPast=false; LS.ymd=ymdOf($('#date').value);
   $('#lines-home').hidden=true; $('#line-detail').hidden=false;
   $('#ltitle').innerHTML=badge(LS.line)+'<span class="n">'+esc(nice(LS.line.long.replace(/^[^:]*:\s*/,'')))+'</span>';
   LS.detail=E.lineDetail(feed,id,LS.ymd);
@@ -1267,24 +1267,52 @@ function closeLine(){
 }
 $('#lback').onclick=closeLine;
 function renderDirs(){
-  const D=LS.detail; $('#ldir').innerHTML=D.dirs.map((d,i)=>'<button class="dirbtn" type="button" data-d="'+i+'" aria-pressed="'+(i===LS.dir)+'"><small>Direction</small><b>'+esc(d.label||d.to)+'</b></button>').join('');
+  const D=LS.detail; $('#ldir').innerHTML=D.dirs.map((d,i)=>'<button class="dirbtn" type="button" data-d="'+i+'" aria-pressed="'+(i===LS.dir)+'"><small>Direction</small><b>'+esc(nice(d.label||d.to))+'</b></button>').join('');
 }
 $('#ldir').addEventListener('click',e=>{ const b=e.target.closest('.dirbtn'); if(!b) return; LS.dir=+b.dataset.d; renderDirs(); renderTT(); renderLineMap(); });
+const SMALL=new Set(['de','du','des','la','le','les','et','en','sur','sous','au','aux','à','d','l']), ACR=new Set(['sncf','tgm','zi','za','zac','chu','cfa','iut','ehpad','ii','iii']);
+function nice(s){ return String(s||'').toLowerCase().replace(/[^\s'’\-.]+/g,(w,i)=>ACR.has(w)?w.toUpperCase():(i>0&&SMALL.has(w))?w:w.charAt(0).toUpperCase()+w.slice(1)); }
 function renderTT(){
-  const D=LS.detail, dir=D&&D.dirs[LS.dir], box=$('#tt'); if(!dir) return;
-  const now=new Date(), today=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate()), nowSec=now.getHours()*3600+now.getMinutes()*60;
+  const D=LS.detail, dir=D&&D.dirs[LS.dir], box=$('#tt'), sbox=$('#stops'); if(!dir) return;
+  const now=new Date(), today=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate()), nowSec=now.getHours()*3600+now.getMinutes()*60, isToday=LS.ymd===today;
   $('#ttinfo').textContent=$('#whenlabel').textContent+' · '+dir.cols.length+' départ'+(dir.cols.length>1?'s':'');
-  if(!dir.cols.length){ box.innerHTML='<div class="notice warn" style="margin:12px">Pas de service sur ce sens ce jour-là. Essaie un autre jour.</div>'; return; }
-  const nx=LS.ymd===today?dir.cols.findIndex(c=>{ const f=c.t.find(x=>x!==null); return f>=nowSec; }):-1;
-  let h='<table><tbody>';
+  if(!dir.cols.length){ sbox.innerHTML='<div class="notice warn">Pas de service sur ce sens ce jour-là. Essaie un autre jour.</div>'; box.innerHTML=''; $('.full').hidden=true; return; }
+  $('.full').hidden=false;
+  let sel=dir.rows.indexOf(LS.stopId); if(sel<0){ sel=0; LS.stopId=dir.rows[0]; }
+  const col=routeColor(LS.line);
+  const times=ri=>dir.cols.map(c=>c.t[ri]).filter(x=>x!=null).sort((a,b)=>a-b);
+  let h='<ol class="stops" style="--lc:'+col+'">';
   dir.rows.forEach((s,ri)=>{
-    h+='<tr'+(ri===0||ri===dir.rows.length-1?' class="end"':'')+'><th>'+esc(feed.stops[s].name)+'</th>';
-    dir.cols.forEach((c,ci)=>{ h+='<td'+(ci===nx?' class="nx"':'')+'>'+(c.t[ri]===null?'<i>·</i>':fmt(c.t[ri]))+'</td>'; });
-    h+='</tr>';
+    const ts=times(ri), nx=isToday?ts.find(x=>x>=nowSec):null, lab=nx!=null?fmt(nx):(isToday?'—':fmt(ts[0]));
+    h+='<li class="st'+(ri===sel?' on':'')+'"><span class="dot"></span><button type="button" class="row" data-r="'+ri+'" aria-expanded="'+(ri===sel)+'"><span class="nm">'+esc(nice(feed.stops[s].name))+'</span><span class="nt">'+(isToday?'prochain ':'dès ')+lab+'</span></button>';
+    if(ri===sel){
+      const idx=isToday?ts.findIndex(x=>x>=nowSec):-1;
+      h+='<div class="dep">';
+      if(isToday){ h+= idx>=0 ? '<div class="nx"><small>Prochain passage</small><b>'+fmt(ts[idx])+'</b><span>'+((ts[idx]-nowSec)<60?'maintenant':'dans '+Math.round((ts[idx]-nowSec)/60)+' min')+'</span></div>' : '<div class="nx"><small>Prochain passage</small><span>Plus de bus ce soir à cet arrêt</span></div>'; }
+      const hrs=new Map(); ts.forEach((x,i)=>{ const hh=Math.floor(x/3600); if(!hrs.has(hh)) hrs.set(hh,[]); hrs.get(hh).push([x,i]); });
+      const curH=Math.floor(nowSec/3600); const pastH=isToday?[...hrs.keys()].filter(k=>k<curH).length:0;
+      if(pastH&&!LS.showPast) h+='<button type="button" class="pastbtn">Afficher les départs plus tôt ('+pastH+' h)</button>';
+      for(const [hh,list] of hrs){
+        if(isToday&&hh<curH&&!LS.showPast) continue;
+        h+='<div class="hrow"><div class="hh">'+pad(hh%24)+'h</div><div class="mm">'+list.map(([x,i])=>'<i'+(i===idx?' class="n"':(isToday&&i<idx||isToday&&idx<0)?' class="p"':'')+'>'+pad(Math.floor(x%3600/60))+'</i>').join('')+'</div></div>';
+      }
+      h+='</div>';
+    }
+    h+='</li>';
   });
-  box.innerHTML=h+'</tbody></table>';
-  if(nx>0){ const td=box.querySelector('td.nx'); if(td) box.scrollLeft=Math.max(0,td.offsetLeft-box.clientWidth/2+td.offsetWidth/2); } else box.scrollLeft=0;
+  sbox.innerHTML=h+'</ol>';
+  // tableau complet
+  const first=isToday?dir.cols.findIndex(c=>{ const f=c.t.find(x=>x!==null); return f>=nowSec; }):-1;
+  let tb='<table><tbody>';
+  dir.rows.forEach((s,ri)=>{
+    tb+='<tr'+(ri===0||ri===dir.rows.length-1?' class="end"':'')+'><th>'+esc(nice(feed.stops[s].name))+'</th>';
+    dir.cols.forEach((c,ci)=>{ tb+='<td'+(ci===first?' class="nx"':'')+'>'+(c.t[ri]===null?'<i>·</i>':fmt(c.t[ri]))+'</td>'; });
+    tb+='</tr>';
+  });
+  box.innerHTML=tb+'</tbody></table>';
 }
+$('#stops').addEventListener('click',e=>{ if(e.target.closest('.pastbtn')){ LS.showPast=true; renderTT(); return; } const b=e.target.closest('.row'); if(!b) return; const dir=LS.detail.dirs[LS.dir]; LS.stopId=dir.rows[+b.dataset.r]; renderTT(); const on=$('#stops .st.on'); if(on) on.scrollIntoView({behavior:'smooth',block:'nearest'}); });
+setInterval(()=>{ if(LS.route&&!$('#line-detail').hidden&&document.visibilityState==='visible') renderTT(); },60000);
 function lineRefresh(){
   if(!feed||!LS.route||$('#line-detail').hidden) return;
   const y=ymdOf($('#date').value); if(y===LS.ymd) return;
@@ -1293,7 +1321,7 @@ function lineRefresh(){
 async function renderLineMap(){
   const D=LS.detail, dir=D&&D.dirs[LS.dir], box=$('#lmap'); if(!dir) return;
   const coords=(dir.shape&&dir.shape.length>1)?dir.shape:dir.mainLine;
-  const stopsFc={type:'FeatureCollection',features:dir.mapStops.map(i=>({type:'Feature',geometry:{type:'Point',coordinates:[feed.stops[i].lon,feed.stops[i].lat]},properties:{n:feed.stops[i].name}}))};
+  const stopsFc={type:'FeatureCollection',features:dir.mapStops.map(i=>({type:'Feature',geometry:{type:'Point',coordinates:[feed.stops[i].lon,feed.stops[i].lat]},properties:{n:nice(feed.stops[i].name),i:i}}))};
   const all=coords.concat(stopsFc.features.map(f=>f.geometry.coordinates));
   const w=Math.min(...all.map(p=>p[0])),e=Math.max(...all.map(p=>p[0])),s=Math.min(...all.map(p=>p[1])),n=Math.max(...all.map(p=>p[1]));
   LS.cur={lineFc:{type:'Feature',geometry:{type:'LineString',coordinates:coords},properties:{}},stopsFc,bounds:[[w,s],[e,n]]};
@@ -1312,7 +1340,7 @@ async function renderLineMap(){
     map.addLayer({id:'lcase',type:'line',source:'lroute',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':col(dark?'#14121c':'#ffffff'),'line-width':11}});
     map.addLayer({id:'lline',type:'line',source:'lroute',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':col(color),'line-width':6}});
     map.addLayer({id:'lstops',type:'circle',source:'lstops',paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,2.5,15,6],'circle-color':col('#ffffff'),'circle-stroke-color':col(color),'circle-stroke-width':2.5}});
-    map.on('click','lstops',ev=>{ const f=ev.features&&ev.features[0]; if(!f) return; new maplibregl.Popup({closeButton:false,className:'mpop',offset:10}).setLngLat(f.geometry.coordinates).setHTML('<b>'+esc(f.properties.n)+'</b>').addTo(map); });
+    map.on('click','lstops',ev=>{ const f=ev.features&&ev.features[0]; if(!f) return; new maplibregl.Popup({closeButton:false,className:'mpop',offset:10}).setLngLat(f.geometry.coordinates).setHTML('<b>'+esc(f.properties.n)+'</b>').addTo(map); const d2=LS.detail&&LS.detail.dirs[LS.dir]; if(d2&&d2.rows.indexOf(+f.properties.i)>=0){ LS.stopId=+f.properties.i; renderTT(); } });
     map.on('mouseenter','lstops',()=>{ map.getCanvas().style.cursor='pointer'; }); map.on('mouseleave','lstops',()=>{ map.getCanvas().style.cursor=''; });
     LS.mapReady=true; map.resize(); map.fitBounds(LS.cur.bounds,{padding:46,maxZoom:16,duration:0});
   });
@@ -1355,6 +1383,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     $('#updgo').onclick=()=>{ $('#updgo').textContent='Mise à jour…'; const w=reg.waiting; if(w) w.postMessage('SKIP_WAITING'); else location.reload(); };
   };
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    REG=reg;
     if(reg.waiting&&navigator.serviceWorker.controller) showUpdate(reg);
     reg.addEventListener('updatefound',()=>{ const nw=reg.installing; if(!nw) return;
       nw.addEventListener('statechange',()=>{ if(nw.state==='installed'&&navigator.serviceWorker.controller) showUpdate(reg); }); });
