@@ -302,6 +302,10 @@ svg.map .pt{opacity:0}.j.open svg.map .pt{animation:pt .5s 1s both}
 #upd{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 18px;border-radius:99px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid var(--bd);box-shadow:0 20px 50px -12px rgba(0,0,0,.6);font-size:14px;font-weight:600;white-space:nowrap;animation:rise .5s cubic-bezier(.3,1.4,.5,1) both}
 #upd button{border:0;cursor:pointer;font-weight:700;border-radius:99px;padding:9px 16px;color:#fff;background:linear-gradient(145deg,var(--a1),#ff4d94 60%,var(--a2))}
 #upd #updx{background:var(--glass2);color:var(--muted);padding:9px 12px}
+.updbox{max-width:720px;margin:26px auto 0;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:22px;border:1px solid var(--bd);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.updbox b{display:block;font-size:15px}.updbox small{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+#updbtn{border:0;cursor:pointer;font:inherit;font-weight:700;font-size:14.5px;color:#fff;padding:12px 18px;border-radius:99px;background:linear-gradient(145deg,var(--a1),#ff4d94 60%,var(--a2));box-shadow:0 12px 26px -12px var(--a1);white-space:nowrap;transition:transform .2s}
+#updbtn:active{transform:scale(.96)}#updbtn:disabled{opacity:.7}
 footer{max-width:720px;margin:26px auto 40px;padding:0 20px;color:var(--muted);font-size:12.5px;line-height:1.7}
 footer a{color:inherit}
 [hidden]{display:none!important}
@@ -405,6 +409,7 @@ footer a{color:inherit}
   </main>
 </div>
 
+<div class="updbox"><div><b>Mettre à jour l'appli</b><small id="verlbl">Version —</small></div><button type="button" id="updbtn">↻ Mettre à jour</button></div>
 <footer>
   Application non officielle. Horaires <b>théoriques</b> issus des données ouvertes du réseau TGM (ODbL,
   <a href="https://transport.data.gouv.fr/datasets/gtfs-de-la-societe-de-transport-urbain-du-grand-montauban-semtm" target="_blank" rel="noopener">transport.data.gouv.fr</a>) — pas de temps réel :
@@ -1014,6 +1019,21 @@ $('#install').onclick=async()=>{
   if(deferredInstall){ deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall=null; $('#install').hidden=true; }
   else notice('info','Sur iPhone : touche <b>Partager</b> <span style="font-size:1.1em">⎙</span> puis <b>Sur l\'écran d\'accueil</b>.');
 };
+const BUILD='__BUILD__'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
+let REG=null;
+$('#updbtn').onclick=async()=>{
+  const btn=$('#updbtn'), say=s=>{ btn.textContent=s; }; btn.disabled=true; say('Recherche…');
+  const done=()=>{ btn.disabled=false; setTimeout(()=>say('↻ Mettre à jour'),2500); };
+  try{
+    if(!REG&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) REG=await navigator.serviceWorker.getRegistration();
+    if(!REG){ say('Rechargement…'); location.reload(); return; }
+    await REG.update();
+    let w=REG.waiting;
+    if(!w&&REG.installing){ const nw=REG.installing; await new Promise(r=>{ if(nw.state==='installed') return r(); nw.addEventListener('statechange',()=>{ if(nw.state==='installed'||nw.state==='redundant') r(); }); setTimeout(r,15000); }); w=REG.waiting; }
+    if(w){ say('Installation…'); w.postMessage('SKIP_WAITING'); setTimeout(()=>location.reload(),2500); return; }
+    say('✓ Déjà à jour'); done();
+  }catch(e){ say('Échec — réessaie'); done(); }
+};
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   const showUpdate=reg=>{
     if($('#upd')) return;
@@ -1024,6 +1044,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     $('#updgo').onclick=()=>{ $('#updgo').textContent='Mise à jour…'; const w=reg.waiting; if(w) w.postMessage('SKIP_WAITING'); else location.reload(); };
   };
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    REG=reg;
     if(reg.waiting&&navigator.serviceWorker.controller) showUpdate(reg);
     reg.addEventListener('updatefound',()=>{ const nw=reg.installing; if(!nw) return;
       nw.addEventListener('statechange',()=>{ if(nw.state==='installed'&&navigator.serviceWorker.controller) showUpdate(reg); }); });

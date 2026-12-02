@@ -6,6 +6,7 @@ tpl=open(os.path.join(S,'template.html'),encoding='utf-8').read()
 eng=open(os.path.join(S,'engine.js'),encoding='utf-8').read()
 html=tpl.replace('%%ENGINE%%','<script id="engine">'+eng+'</script>')
 build=hashlib.sha1(html.encode()).hexdigest()[:10]
+html=html.replace('__BUILD__',build)
 os.makedirs(D,exist_ok=True)
 open(os.path.join(D,'index.html'),'w',encoding='utf-8').write(html)
 sw=open(os.path.join(S,'sw.template.js'),encoding='utf-8').read().replace('__BUILD__',build)
