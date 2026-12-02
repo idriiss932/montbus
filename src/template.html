@@ -1009,8 +1009,8 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(); });
     setInterval(check,30*60*1000); check();
   }).catch(()=>{});
-  let reloading=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(reloading) return; reloading=true; location.reload(); });
+  let reloading=false, had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!had){ had=true; return; } if(reloading) return; reloading=true; location.reload(); });
 }
 
 setNow(); boot();

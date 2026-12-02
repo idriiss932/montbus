@@ -1358,7 +1358,7 @@ $('#install').onclick=async()=>{
   if(deferredInstall){ deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall=null; $('#install').hidden=true; }
   else notice('info','Sur iPhone : touche <b>Partager</b> <span style="font-size:1.1em">⎙</span> puis <b>Sur l\'écran d\'accueil</b>.');
 };
-const BUILD='68be4bf123'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
+const BUILD='e870faba5a'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
 let REG=null;
 $('#updbtn').onclick=async()=>{
   const btn=$('#updbtn'), say=s=>{ btn.textContent=s; }; btn.disabled=true; say('Recherche…');
@@ -1391,8 +1391,8 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(); });
     setInterval(check,30*60*1000); check();
   }).catch(()=>{});
-  let reloading=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(reloading) return; reloading=true; location.reload(); });
+  let reloading=false, had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!had){ had=true; return; } if(reloading) return; reloading=true; location.reload(); });
 }
 
 setNow(); boot();
