@@ -305,8 +305,12 @@ body[data-tab=info] #status{display:none}
 .hero>*{position:relative}
 .hero .hrw{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .hero .ht{flex:1;min-width:0;font-weight:800;font-size:17px;line-height:1.25}.hero .ht small{display:block;font-weight:600;font-size:13.5px;opacity:.85;margin-bottom:2px}
-.hero .hb{flex:none;white-space:nowrap;border:0;border-radius:99px;padding:10px 14px;font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);cursor:pointer;transition:transform .15s,background .2s}
-.hero .hb:active{transform:scale(.95)}
+.hero .hb{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;white-space:nowrap;border:0;border-radius:99px;padding:10px 14px;font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);cursor:pointer;transition:transform .15s,background .2s}
+.hero .hb:active{transform:scale(.93)}
+.hero .hb .irf{display:none}
+.hero .hb.ico{width:38px;height:38px;padding:0;border-radius:50%}.hero .hb.ico span,.hero .hb.ico .ipin{display:none}.hero .hb.ico .irf{display:block}
+.hero .hb.busy .ipin{display:none}.hero .hb.busy .irf{display:block;animation:sp .8s linear infinite}.hero .hb.busy span{display:none}.hero .hb.busy{width:38px;height:38px;padding:0;border-radius:50%}
+.hero .hrw{gap:8px}
 .hero .hc{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;cursor:pointer;transition:transform .3s,background .2s;display:grid;place-items:center;padding:0}
 .hero.min .hc{transform:rotate(180deg)}
 .hero.min .near,.hero.min .hb{display:none!important}
@@ -376,7 +380,7 @@ body.following{overflow:hidden}
     <div class="panel">
       <section id="pane-route">
         <h2 class="title" id="hello">Où va-t-on ?</h2>
-        <div class="hero" id="hero"><div class="hrw"><div class="ht"><small id="herosub">Réseau TGM · Montauban</small><span id="heroline">Où veux-tu aller aujourd'hui ?</span></div><button type="button" class="hb" id="nearbtn">📍 Autour de moi</button><button type="button" class="hc" id="herotog" aria-label="Réduire" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div><div class="near" id="near" hidden></div></div>
+        <div class="hero" id="hero"><div class="hrw"><div class="ht"><small id="herosub">Réseau TGM · Montauban</small><span id="heroline">Où veux-tu aller aujourd'hui ?</span></div><button type="button" class="hb" id="nearbtn" aria-label="Autour de moi"><svg class="ipin" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.6"/></svg><svg class="irf" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/></svg><span>Autour de moi</span></button><button type="button" class="hc" id="herotog" aria-label="Réduire" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div><div class="near" id="near" hidden></div></div>
         <div class="route">
           <span class="pin a"><i></i></span>
           <span class="pin b"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>
@@ -1558,7 +1562,7 @@ $('#install').onclick=async()=>{
   if(deferredInstall){ deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall=null; $('#install').hidden=true; }
   else notice('info','Sur iPhone : touche <b>Partager</b> <span style="font-size:1.1em">⎙</span> puis <b>Sur l\'écran d\'accueil</b>.');
 };
-const BUILD='a5afa2bb89'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
+const BUILD='133833b9dd'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
 let REG=null;
 $('#updbtn').onclick=async()=>{
   const btn=$('#updbtn'), say=s=>{ btn.textContent=s; }; btn.disabled=true; say('Recherche…');
@@ -1648,9 +1652,9 @@ function nearbyRender(){
 }
 function nearby(auto){
   if(!navigator.geolocation){ if(!auto) toast('Géolocalisation indisponible ici.'); return; }
-  const btn=$('#nearbtn'); if(!auto) btn.textContent='Recherche…';
-  navigator.geolocation.getCurrentPosition(p=>{ NEAR.pos={lat:p.coords.latitude,lon:p.coords.longitude}; btn.textContent='↻ Actualiser'; nearbyRender(); clearInterval(NEAR.timer); NEAR.timer=setInterval(nearbyRender,30000); },
-    ()=>{ btn.textContent='📍 Autour de moi'; if(!auto) toast('Position refusée ou indisponible.'); },{enableHighAccuracy:true,timeout:9000,maximumAge:20000});
+  const btn=$('#nearbtn'); const nb=s=>{ btn.classList.toggle('busy',s==='busy'); btn.classList.toggle('ico',s==='ready'); btn.setAttribute('aria-label',s==='ready'?'Actualiser':'Autour de moi'); }; if(!auto) nb('busy');
+  navigator.geolocation.getCurrentPosition(p=>{ NEAR.pos={lat:p.coords.latitude,lon:p.coords.longitude}; nb('ready'); nearbyRender(); clearInterval(NEAR.timer); NEAR.timer=setInterval(nearbyRender,30000); },
+    ()=>{ nb('idle'); if(!auto) toast('Position refusée ou indisponible.'); },{enableHighAccuracy:true,timeout:9000,maximumAge:20000});
 }
 function heroMin(v){ $('#hero').classList.toggle('min',v); const b=$('#herotog'); b.setAttribute('aria-expanded',!v); b.setAttribute('aria-label',v?'Agrandir':'Réduire'); lsSet('mb_hero',v?'1':'0'); }
 $('#herotog').onclick=()=>heroMin(!$('#hero').classList.contains('min'));

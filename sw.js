@@ -1,5 +1,5 @@
 // Service worker "Montauban en bus" — VERSION est remplacée automatiquement à chaque build (build.py)
-const VERSION='mb-a5afa2bb89';
+const VERSION='mb-133833b9dd';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install',e=>{
