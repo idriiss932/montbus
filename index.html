@@ -1558,7 +1558,7 @@ $('#install').onclick=async()=>{
   if(deferredInstall){ deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall=null; $('#install').hidden=true; }
   else notice('info','Sur iPhone : touche <b>Partager</b> <span style="font-size:1.1em">⎙</span> puis <b>Sur l\'écran d\'accueil</b>.');
 };
-const BUILD='56f1cf5463'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
+const BUILD='a5afa2bb89'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
 let REG=null;
 $('#updbtn').onclick=async()=>{
   const btn=$('#updbtn'), say=s=>{ btn.textContent=s; }; btn.disabled=true; say('Recherche…');
@@ -1640,10 +1640,11 @@ function nearbyRender(){
   for(const it of items){ const k=it.x.route.short+'|'+it.x.headsign+'|'+it.g.name; if(seen.has(k)) continue; seen.add(k); rows.push(it); if(rows.length>=4) break; }
   box.hidden=false;
   if(!rows.length){ box.innerHTML='<div class="nr" style="--i:0"><span class="nh">'+(gs.length?'Plus de bus aujourd\'hui près de toi':'Aucun arrêt à moins de 800 m')+'</span></div>'; $('#heroline').textContent=gs.length?'Service terminé pour ce soir':'Aucun arrêt tout près'; return; }
+  const hm=m=>m<60?m+' min':(Math.floor(m/60)+' h '+(m%60?pad(m%60)+' min':'')).trim();
   const m0=Math.round((rows[0].x.dep-nowSec)/60);
-  $('#heroline').textContent='Prochain bus : '+rows[0].x.route.short+' '+(m0<=0?'maintenant':'dans '+m0+' min');
+  $('#heroline').textContent='Prochain bus : '+rows[0].x.route.short+' '+(m0<=0?'maintenant':'dans '+hm(m0));
   box.innerHTML=rows.map((r,i)=>{ const m=Math.round((r.x.dep-nowSec)/60);
-    return '<div class="nr" style="--i:'+i+'">'+badge(r.x.route)+'<span class="nh">'+esc(nice(r.x.headsign||''))+'<small>'+esc(nice(r.g.name))+' · '+Math.round(r.d/10)*10+' m</small></span><b>'+(m<=0?'Maintenant':fmt(r.x.dep))+(m>0&&m<=60?'<br><small style="font-weight:600;opacity:.85">'+m+' min</small>':'')+'</b></div>'; }).join('');
+    return '<div class="nr" style="--i:'+i+'">'+badge(r.x.route)+'<span class="nh">'+esc(nice(r.x.headsign||''))+'<small>'+esc(nice(r.g.name))+' · '+Math.round(r.d/10)*10+' m</small></span><b>'+(m<=0?'Maintenant':fmt(r.x.dep))+(m>0?'<br><small style="font-weight:600;opacity:.85">'+hm(m)+'</small>':'')+'</b></div>'; }).join('');
 }
 function nearby(auto){
   if(!navigator.geolocation){ if(!auto) toast('Géolocalisation indisponible ici.'); return; }
