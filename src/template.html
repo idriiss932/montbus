@@ -12,16 +12,13 @@
 <meta name="apple-mobile-web-app-title" content="Bus Montauban">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Montauban en bus</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f3f4f7; --card:#ffffff; --soft:#eef0f4; --ink:#10151f; --muted:#566074; --bd:#dfe3ea;
   --a1:#2563eb; --a1t:#1d4ed8; --a1s:#e6eeff; --a2:#2563eb; --ok:#13794b; --oks:#e1f5ea; --warn:#8a5a00; --warns:#fff3d6; --err:#b42318; --errs:#fde8e6; --sun:#f5b301;
   --glass:var(--card); --glass2:var(--soft);
   --shadow:0 1px 2px rgba(16,21,31,.06),0 8px 24px -12px rgba(16,21,31,.18);
-  --txt:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --r:20px; --tab:68px;
+  --txt:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --r:20px; --tab:68px;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#0d1016; --card:#161a22; --soft:#1f2530; --ink:#f2f4f8; --muted:#a4adbd; --bd:#2b3240;
@@ -270,6 +267,16 @@ svg.map .pt{opacity:0}.j.open svg.map .pt{animation:pt .4s .8s both}
 #updbtn:active{transform:scale(.96)}#updbtn:disabled{opacity:.7}
 .about{margin-top:14px;padding:16px;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);color:var(--muted);font-size:15px;line-height:1.65}
 .about a{color:var(--a1t)}
+.legal{display:grid;gap:10px;margin-top:14px;font-size:15.5px;line-height:1.55}
+.legal .lead{margin:0 2px 2px;color:var(--muted)}
+.legal details{border:1px solid var(--bd);border-radius:16px;background:var(--card);padding:0 16px}
+.legal summary{cursor:pointer;list-style:none;font-weight:800;font-size:16.5px;padding:15px 0;display:flex;justify-content:space-between;align-items:center}
+.legal summary::-webkit-details-marker{display:none}
+.legal summary::after{content:"+";font-size:24px;font-weight:600;color:var(--muted)}
+.legal details[open] summary::after{content:"–"}
+.legal details>*:not(summary){margin:0 0 14px;color:var(--muted)}
+.legal ul{padding-left:20px}.legal li{margin-bottom:8px}
+.legal b{color:var(--ink)}.legal a{color:var(--a1t)}
 #upd{position:fixed;left:12px;right:12px;margin:0 auto;width:max-content;max-width:calc(100% - 24px);bottom:calc(var(--tab) + 14px + env(safe-area-inset-bottom));z-index:99;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 18px;border-radius:99px;background:var(--ink);color:var(--bg);box-shadow:0 20px 50px -12px rgba(0,0,0,.6);font-size:15px;font-weight:700;animation:rise .4s both}
 #upd button{border:0;cursor:pointer;font-weight:800;border-radius:99px;padding:10px 16px;color:#fff;background:var(--a1)}
 #upd #updx{background:rgba(127,127,127,.3);color:inherit;padding:10px 13px}
@@ -341,10 +348,40 @@ body[data-tab=info] #status{display:none}
       <section id="pane-info" hidden>
         <h2 class="title">Infos</h2>
         <div class="updbox"><div><b>Mettre à jour l'appli</b><small id="verlbl">Version —</small></div><button type="button" id="updbtn">↻ Mettre à jour</button></div>
-        <div class="about">Application non officielle. Horaires <b>théoriques</b> issus des données ouvertes du réseau TGM (ODbL,
-  <a href="https://transport.data.gouv.fr/datasets/gtfs-de-la-societe-de-transport-urbain-du-grand-montauban-semtm" target="_blank" rel="noopener">transport.data.gouv.fr</a>) — pas de temps réel :
-  en cas de perturbation, vérifie <a href="https://montgm.com/info-trafic/" target="_blank" rel="noopener">montgm.com/info-trafic</a>.
-  Adresses : <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">Base Adresse Nationale</a> · Lieux : <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> · Carte : <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a> · données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</div>
+        <div class="legal">
+          <p class="lead">Application <b>non officielle</b> et indépendante. Elle n'est ni éditée, ni validée par TGM, le Grand Montauban ou la mairie.</p>
+          <details open><summary>Sources et licences</summary>
+            <ul>
+              <li><b>Horaires et arrêts</b> : données ouvertes du réseau TGM, publiées sur <a href="https://transport.data.gouv.fr/datasets/gtfs-de-la-societe-de-transport-urbain-du-grand-montauban-semtm" target="_blank" rel="noopener">transport.data.gouv.fr</a>, licence ODbL. Elles sont affichées telles que publiées par leur producteur.</li>
+              <li><b>Adresses</b> : <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">Base Adresse Nationale</a>, Licence Ouverte 2.0 (Etalab).</li>
+              <li><b>Lieux</b> : <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> (Komoot), à partir des données OpenStreetMap.</li>
+              <li><b>Carte</b> : <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a> (ODbL). Affichage avec MapLibre GL JS (licence BSD-3).</li>
+              <li><b>Logiciel de l'application</b> : licence MIT, code source sur <a href="https://github.com/idriiss932/montbus" target="_blank" rel="noopener">GitHub</a>.</li>
+            </ul>
+          </details>
+          <details><summary>Images, logos et marques</summary>
+            <p>Le logo et les icônes de l'application ont été créés pour ce projet : aucune image, police ou logo d'un tiers n'est intégré. Les émojis sont ceux de ton appareil.</p>
+            <p>« TGM » et les noms des lignes désignent uniquement le réseau de bus décrit par les données ouvertes. Leurs marques et logos appartiennent à leurs propriétaires et ne sont pas utilisés ici.</p>
+          </details>
+          <details><summary>Données personnelles</summary>
+            <ul>
+              <li>Pas de compte, pas de cookies, pas de publicité, pas de statistiques de visite.</li>
+              <li><b>Ta position</b> n'est utilisée que si tu touches le bouton de localisation. Elle reste sur ton appareil et n'est envoyée à aucun serveur.</li>
+              <li><b>Ce que tu tapes</b> dans les champs d'adresse est envoyé à la Base Adresse Nationale (api-adresse.data.gouv.fr) et, pour les lieux, à Photon (photon.komoot.io) afin d'obtenir des suggestions.</li>
+              <li><b>La carte et les horaires</b> sont chargés depuis OpenFreeMap, unpkg.com (bibliothèque de carte) et data.gouv.fr : ces services voient, comme tout site web, l'adresse IP de ton appareil.</li>
+              <li><b>Stocké sur ton appareil</b> : tes 5 dernières recherches, et une copie de l'application pour qu'elle démarre vite. Tu peux les effacer dans les réglages de ton navigateur.</li>
+              <li>L'application est hébergée par GitHub Pages, qui peut enregistrer des journaux de connexion selon sa propre politique.</li>
+            </ul>
+          </details>
+          <details><summary>Conditions d'utilisation</summary>
+            <p>Les horaires sont <b>théoriques</b>, sans suivi en temps réel : retards, suppressions et déviations ne sont pas pris en compte. Pour les perturbations, consulte <a href="https://montgm.com/info-trafic/" target="_blank" rel="noopener">montgm.com/info-trafic</a>.</p>
+            <p>L'application est fournie gratuitement, <b>« en l'état » et sans garantie</b> d'exactitude, de disponibilité ou d'adaptation à un besoin particulier. Son auteur ne peut être tenu responsable d'un trajet manqué ou d'une décision prise à partir de ces informations. Vérifie les horaires importants auprès de TGM.</p>
+          </details>
+          <details><summary>Mentions légales</summary>
+            <p><b>Éditeur</b> : projet personnel non commercial, publié par un particulier. Contact : via les « Issues » du dépôt <a href="https://github.com/idriiss932/montbus" target="_blank" rel="noopener">github.com/idriiss932/montbus</a>.</p>
+            <p><b>Hébergeur</b> : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
+          </details>
+        </div>
       </section>
 
       <div class="status" id="status"><div class="loadbar"></div><span>Chargement des horaires…</span></div>
