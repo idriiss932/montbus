@@ -97,9 +97,11 @@ h2.title{margin:4px 2px 12px;font-size:26px;letter-spacing:-.03em;line-height:1.
 .step{width:56px;height:56px;border-radius:50%;border:0;background:var(--card);font-size:28px;font-weight:600;cursor:pointer;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.2);user-select:none;touch-action:manipulation}
 .step:active{transform:scale(.92)}
 .timebtn{border:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;padding:2px 0}
-.timebtn .t{font:800 52px/1 var(--txt);letter-spacing:-.04em;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:2px}
-.timebtn .t i{font-style:normal;color:var(--a1t);position:relative;top:-3px}
+.timebtn .t{font:800 58px/1 var(--txt);letter-spacing:-.03em;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:2px}
+.timebtn .t i{font-style:normal;color:var(--a1t);position:relative;top:-4px;margin:0 2px}
 .timebtn .t span{display:inline-block;min-width:1.2ch;text-align:center}
+.timebtn .t .tick{animation:tick .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes tick{from{opacity:.25;transform:translateY(-10px)}to{opacity:1;transform:none}}
 .timebtn small{color:var(--muted);font-size:14px;font-weight:700;margin-top:2px}
 .quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}
 .quick::-webkit-scrollbar{display:none}
@@ -302,11 +304,11 @@ body[data-tab=info] #status{display:none}
 .hero::before{content:"";position:absolute;inset:0;opacity:.2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170'%3E%3Cg fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M-10 125 C60 40 120 155 200 82 S340 18 420 72'/%3E%3Cpath d='M-10 38 C80 104 140 8 232 60 S352 142 420 100' opacity='.55'/%3E%3Cpath d='M60 -10 C90 60 40 110 110 180' opacity='.35'/%3E%3C/g%3E%3Cg fill='white'%3E%3Ccircle cx='62' cy='84' r='6'/%3E%3Ccircle cx='200' cy='82' r='6'/%3E%3Ccircle cx='322' cy='44' r='6'/%3E%3Ccircle cx='150' cy='62' r='4.5'/%3E%3Ccircle cx='84' cy='112' r='4'/%3E%3C/g%3E%3C/svg%3E") center/cover no-repeat;pointer-events:none}
 .hero>*{position:relative}
 .hero .hrw{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.hero .ht{font-weight:800;font-size:17px;line-height:1.25}.hero .ht small{display:block;font-weight:600;font-size:13.5px;opacity:.85;margin-bottom:2px}
-.hero .hb{flex:none;border:0;border-radius:99px;padding:10px 14px;font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);cursor:pointer;transition:transform .15s,background .2s}
+.hero .ht{flex:1;min-width:0;font-weight:800;font-size:17px;line-height:1.25}.hero .ht small{display:block;font-weight:600;font-size:13.5px;opacity:.85;margin-bottom:2px}
+.hero .hb{flex:none;white-space:nowrap;border:0;border-radius:99px;padding:10px 14px;font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);cursor:pointer;transition:transform .15s,background .2s}
 .hero .hb:active{transform:scale(.95)}
-.hero .hc{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:20px;font-weight:800;line-height:1;cursor:pointer;transition:transform .3s,background .2s;display:grid;place-items:center;padding-top:6px}
-.hero.min .hc{transform:rotate(180deg);padding-top:0;padding-bottom:6px}
+.hero .hc{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;cursor:pointer;transition:transform .3s,background .2s;display:grid;place-items:center;padding:0}
+.hero.min .hc{transform:rotate(180deg)}
 .hero.min .near,.hero.min .hb{display:none!important}
 .hero.min{padding:12px 16px}
 .near{display:grid;gap:8px;margin-top:12px}
@@ -374,7 +376,7 @@ body.following{overflow:hidden}
     <div class="panel">
       <section id="pane-route">
         <h2 class="title" id="hello">Où va-t-on ?</h2>
-        <div class="hero" id="hero"><div class="hrw"><div class="ht"><small id="herosub">Réseau TGM · Montauban</small><span id="heroline">Où veux-tu aller aujourd'hui ?</span></div><button type="button" class="hb" id="nearbtn">📍 Autour de moi</button><button type="button" class="hc" id="herotog" aria-label="Réduire" aria-expanded="true">⌃</button></div><div class="near" id="near" hidden></div></div>
+        <div class="hero" id="hero"><div class="hrw"><div class="ht"><small id="herosub">Réseau TGM · Montauban</small><span id="heroline">Où veux-tu aller aujourd'hui ?</span></div><button type="button" class="hb" id="nearbtn">📍 Autour de moi</button><button type="button" class="hc" id="herotog" aria-label="Réduire" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div><div class="near" id="near" hidden></div></div>
         <div class="route">
           <span class="pin a"><i></i></span>
           <span class="pin b"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>
@@ -550,7 +552,7 @@ function buildDays(box,withMore){
   const on=box.querySelector('[aria-pressed=true]'); if(on&&box.scrollTo) box.scrollTo({left:Math.max(0,on.offsetLeft-16),behavior:'smooth'});
 }
 function renderDays(){ buildDays($('#days'),true); buildDays($('#ldays'),false); }
-function setSpan(el,v){ if(el.textContent!==v){ el.textContent=v; el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip'); } }
+function setSpan(el,v){ if(el.textContent!==v){ el.textContent=v; el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); } }
 function syncWhen(days){
   const d=when.dt, y=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   $('#date').value=y; $('#time').value=pad(d.getHours())+':'+pad(d.getMinutes());
