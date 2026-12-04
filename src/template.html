@@ -127,12 +127,16 @@ h2.title{margin:4px 2px 12px;font-size:26px;letter-spacing:-.03em;line-height:1.
 .pop .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px}
 .pop .ph b{font-weight:800;font-size:18px;text-transform:capitalize}
 .pop .ok{border:0;border-radius:99px;padding:10px 18px;font-weight:800;font-size:15px;color:#fff;cursor:pointer;background:var(--a1)}
-.cols{display:flex;align-items:center;gap:4px}
-.cols .sep{font:800 30px var(--txt);color:var(--a1t);padding-bottom:4px}
-.col{position:relative;flex:1;height:224px;overflow-y:auto;padding:90px 0;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent)}
+.cols{position:relative;display:flex;align-items:center;gap:4px}
+.band{position:absolute;left:0;right:0;top:50%;height:44px;margin-top:-22px;border-radius:12px;background:var(--a1);pointer-events:none;box-shadow:0 8px 20px -8px var(--a1)}
+.cols .sep{position:relative;z-index:2;font:800 28px var(--txt);color:#fff;padding-bottom:3px}
+.col{position:relative;z-index:1;flex:1;height:224px;overflow-y:auto;padding:90px 0;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;-webkit-mask-image:linear-gradient(transparent,#000 26%,#000 74%,transparent);mask-image:linear-gradient(transparent,#000 26%,#000 74%,transparent)}
 .col::-webkit-scrollbar{display:none}
-.o{display:block;width:100%;height:44px;scroll-snap-align:center;border:0;background:none;border-radius:12px;font:700 23px var(--txt);cursor:pointer;color:var(--muted);font-variant-numeric:tabular-nums}
-.o.on{background:var(--a1);color:#fff}
+.o{display:block;width:100%;height:44px;scroll-snap-align:center;scroll-snap-stop:always;border:0;background:none;border-radius:12px;font:700 23px var(--txt);cursor:pointer;color:var(--muted);font-variant-numeric:tabular-nums}
+.o.on{color:#fff;font-weight:800;font-size:26px}
+.pop .tip{margin:8px 4px 0;text-align:center;font-size:13.5px;color:var(--muted)}
+.pop{scroll-margin-bottom:100px;scroll-margin-top:12px}
+body.popopen{padding-bottom:calc(var(--tab) + 380px + env(safe-area-inset-bottom))}
 .cal .nav2{display:flex;gap:6px}
 .cal .nv{width:40px;height:40px;border-radius:50%;border:2px solid var(--bd);background:var(--card);cursor:pointer;font-size:18px;line-height:1}
 .cal .nv:disabled{opacity:.3;cursor:default}
@@ -493,29 +497,35 @@ $('#quick').addEventListener('click',e=>{
 });
 // ---------- fenêtres (heure / calendrier) aux couleurs du site ----------
 const FR_MF=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-function closePops(except){ document.querySelectorAll('.pop').forEach(p=>{ if(p.id!==except) p.hidden=true; }); }
+function closePops(except){ document.querySelectorAll('.pop').forEach(p=>{ if(p.id!==except) p.hidden=true; }); if(!except) document.body.classList.remove('popopen'); }
 function openPop(id,anchor){
   closePops(id); const p=$('#'+id); p.style.top=(anchor.offsetTop+anchor.offsetHeight+8)+'px';
-  p.hidden=false; p.style.animation='none'; void p.offsetWidth; p.style.animation='';
-  setTimeout(()=>p.scrollIntoView({block:'nearest',behavior:'smooth'}),30);
+  document.body.classList.add('popopen'); p.hidden=false; p.style.animation='none'; void p.offsetWidth; p.style.animation='';
+  setTimeout(()=>p.scrollIntoView({block:'nearest',behavior:'smooth'}),60);
 }
 document.addEventListener('pointerdown',e=>{ if(!e.target.closest('.pop,#timebtn,.day.more')) closePops(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closePops(); });
 
+const ITEM=44;
 function buildTimePop(){
   const p=$('#pop-time'), h=when.dt.getHours(), m=when.dt.getMinutes();
-  const mins=[...Array(60).keys()];
-  const col=(k,arr,cur)=>'<div class="col" data-k="'+k+'">'+arr.map(v=>'<button type="button" class="o'+(v===cur?' on':'')+'" data-v="'+v+'">'+pad(v)+'</button>').join('')+'</div>';
-  p.innerHTML='<div class="ph"><b>Choisir l\'heure</b><button class="ok" type="button">OK</button></div><div class="cols">'+col('h',[...Array(24).keys()],h)+'<span class="sep">:</span>'+col('m',mins,m)+'</div>';
-  p.querySelectorAll('.col').forEach(c=>{ const on=c.querySelector('.on'); if(on) c.scrollTop=on.offsetTop-(c.clientHeight-on.offsetHeight)/2; });
+  const col=(k,n,cur)=>'<div class="col" data-k="'+k+'">'+[...Array(n).keys()].map(v=>'<button type="button" class="o'+(v===cur?' on':'')+'" data-v="'+v+'">'+pad(v)+'</button>').join('')+'</div>';
+  p.innerHTML='<div class="ph"><b>Choisir l\'heure</b><button class="ok" type="button">OK</button></div><div class="cols"><div class="band"></div>'+col('h',24,h)+'<span class="sep">:</span>'+col('m',60,m)+'</div><div class="tip">Fais défiler : la valeur sous la barre bleue est choisie.</div>';
+  p.querySelectorAll('.col').forEach(c=>{
+    const cur=c.dataset.k==='h'?h:m; c._i=cur; c.scrollTop=cur*ITEM;
+    c.addEventListener('scroll',()=>{
+      const i=Math.max(0,Math.min(c.children.length-1,Math.round(c.scrollTop/ITEM))); if(c._i===i) return; c._i=i;
+      c.querySelectorAll('.o.on').forEach(o=>o.classList.remove('on')); c.children[i].classList.add('on');
+      const d=when.dt;
+      when.dt=c.dataset.k==='h'?new Date(d.getFullYear(),d.getMonth(),d.getDate(),i,d.getMinutes()):new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),i);
+      syncWhen(false);
+    },{passive:true});
+  });
 }
 $('#pop-time').addEventListener('click',e=>{
   if(e.target.closest('.ok')){ closePops(); return; }
-  const b=e.target.closest('.o'); if(!b) return; const col=b.parentElement, v=+b.dataset.v, d=when.dt;
-  when.dt=col.dataset.k==='h'?new Date(d.getFullYear(),d.getMonth(),d.getDate(),v,d.getMinutes()):new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),v);
-  syncWhen(false);
-  col.querySelectorAll('.o').forEach(o=>o.classList.toggle('on',o===b));
-  col.scrollTo({top:b.offsetTop-(col.clientHeight-b.offsetHeight)/2,behavior:'smooth'});
+  const b=e.target.closest('.o'); if(!b) return;
+  b.parentElement.scrollTo({top:(+b.dataset.v)*ITEM,behavior:'smooth'});
 });
 $('#timebtn').addEventListener('click',()=>{ const p=$('#pop-time'); if(!p.hidden){ closePops(); return; } buildTimePop(); openPop('pop-time',$('#clock')); buildTimePop(); });
 
