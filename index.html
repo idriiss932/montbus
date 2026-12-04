@@ -222,6 +222,7 @@ svg.map .pt{opacity:0}.j.open svg.map .pt{animation:pt .4s .8s both}
 #line-detail .days{margin-bottom:4px}
 .lmap{height:260px;margin-top:10px}
 .ttwrap{margin-top:20px}
+.flip{display:block;width:100%;margin:0 0 12px;padding:13px;border-radius:14px;border:2px solid var(--a1);background:var(--a1s);color:var(--a1t);font:800 16px var(--txt);cursor:pointer}
 .tthead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 4px 10px}
 .tthead b{font-size:21px;letter-spacing:-.02em}.tthead span{font-size:14.5px;color:var(--muted)}
 .stops{list-style:none;padding:0;margin:0;position:relative;background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:6px 14px;box-shadow:var(--shadow)}
@@ -333,7 +334,7 @@ body[data-tab=info] #status{display:none}
           <div id="ldir" role="group" aria-label="Sens"></div>
           <div class="days" id="ldays" role="group" aria-label="Jour"></div>
           <div class="mapbox lmap" id="lmap"><div class="ml">Chargement de la carte…</div></div>
-          <div class="ttwrap"><div class="tthead"><b>Arrêts &amp; horaires</b><span id="ttinfo"></span></div><div id="stops"></div><details class="full"><summary>Voir le tableau complet</summary><div class="tt" id="tt"></div></details></div>
+          <div class="ttwrap"><div class="tthead"><b>Arrêts &amp; horaires</b><span id="ttinfo"></span></div><button type="button" id="flip" class="flip">⇄ Voir l'autre sens</button><div id="stops"></div><details class="full"><summary>Voir le tableau complet</summary><div class="tt" id="tt"></div></details></div>
         </div>
       </section>
 
@@ -719,8 +720,25 @@ function shapePts(feed,id){
 function lineDetail(feed,routeId,ymd){
   const idxs=feed.tripsByRoute.get(routeId)||[]; const active=activeServices(feed,ymd);
   const byDir=new Map();
+  // Sens : direction_id s'il distingue vraiment deux sens, sinon déduit de l'ordre des arrêts
+  const dv=new Set(idxs.map(ti=>feed.trips[ti].dir).filter(x=>x!==''));
+  let keyOf;
+  if(dv.size>=2) keyOf=ti=>feed.trips[ti].dir;
+  else{
+    const cnt=new Map();
+    for(const ti of idxs){ const sg=feed.trips[ti].stops.join(','); const c=cnt.get(sg); if(c) c.n++; else cnt.set(sg,{n:1,ti}); }
+    let ref=null; for(const c of cnt.values()) if(!ref||c.n>ref.n) ref=c;
+    const rt=feed.trips[ref.ti], pos=new Map();
+    Array.from(rt.stops).forEach((st,i)=>{ const k=norm(feed.stops[st].name); if(!pos.has(k)) pos.set(k,i); });
+    keyOf=ti=>{
+      const tr=feed.trips[ti], ps=[];
+      for(let k=0;k<tr.n;k++){ const q=pos.get(norm(feed.stops[tr.stops[k]].name)); if(q!==undefined) ps.push(q); }
+      if(ps.length>=2) return ps[ps.length-1]>=ps[0]?'0':'1';
+      return (!tr.headsign||tr.headsign===rt.headsign)?'0':'1';
+    };
+  }
   for(const ti of idxs){
-    const tr=feed.trips[ti]; const key=tr.dir!==''?tr.dir:tr.headsign;
+    const tr=feed.trips[ti]; const key=keyOf(ti);
     let d=byDir.get(key); if(!d){ d={key,trips:[],pat:new Map()}; byDir.set(key,d); }
     d.trips.push(ti); const sig=tr.stops.join(','); let p=d.pat.get(sig); if(!p){ p={n:0,ti}; d.pat.set(sig,p); } p.n++;
   }
@@ -1267,15 +1285,17 @@ function closeLine(){
 }
 $('#lback').onclick=closeLine;
 function renderDirs(){
+  $('#flip').hidden=!(LS.detail&&LS.detail.dirs.length>1);
   const D=LS.detail; $('#ldir').innerHTML=D.dirs.map((d,i)=>'<button class="dirbtn" type="button" data-d="'+i+'" aria-pressed="'+(i===LS.dir)+'"><small>Direction</small><b>'+esc(nice(d.label||d.to))+'</b></button>').join('');
 }
+$('#flip').onclick=()=>{ const n=LS.detail.dirs.length; LS.dir=(LS.dir+1)%n; renderDirs(); renderTT(); renderLineMap(); $('#ldir').scrollIntoView({behavior:'smooth',block:'start'}); };
 $('#ldir').addEventListener('click',e=>{ const b=e.target.closest('.dirbtn'); if(!b) return; LS.dir=+b.dataset.d; renderDirs(); renderTT(); renderLineMap(); });
 const SMALL=new Set(['de','du','des','la','le','les','et','en','sur','sous','au','aux','à','d','l']), ACR=new Set(['sncf','tgm','zi','za','zac','chu','cfa','iut','ehpad','ii','iii']);
 function nice(s){ return String(s||'').toLowerCase().replace(/[^\s'’\-.]+/g,(w,i)=>ACR.has(w)?w.toUpperCase():(i>0&&SMALL.has(w))?w:w.charAt(0).toUpperCase()+w.slice(1)); }
 function renderTT(){
   const D=LS.detail, dir=D&&D.dirs[LS.dir], box=$('#tt'), sbox=$('#stops'); if(!dir) return;
   const now=new Date(), today=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate()), nowSec=now.getHours()*3600+now.getMinutes()*60, isToday=LS.ymd===today;
-  $('#ttinfo').textContent=$('#whenlabel').textContent+' · '+dir.cols.length+' départ'+(dir.cols.length>1?'s':'');
+  $('#ttinfo').textContent='Vers '+nice(dir.label||dir.to)+' · '+dir.cols.length+' départ'+(dir.cols.length>1?'s':'');
   if(!dir.cols.length){ sbox.innerHTML='<div class="notice warn">Pas de service sur ce sens ce jour-là. Essaie un autre jour.</div>'; box.innerHTML=''; $('.full').hidden=true; return; }
   $('.full').hidden=false;
   let sel=dir.rows.indexOf(LS.stopId); if(sel<0){ sel=0; LS.stopId=dir.rows[0]; }
@@ -1358,7 +1378,7 @@ $('#install').onclick=async()=>{
   if(deferredInstall){ deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall=null; $('#install').hidden=true; }
   else notice('info','Sur iPhone : touche <b>Partager</b> <span style="font-size:1.1em">⎙</span> puis <b>Sur l\'écran d\'accueil</b>.');
 };
-const BUILD='e870faba5a'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
+const BUILD='be89702513'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
 let REG=null;
 $('#updbtn').onclick=async()=>{
   const btn=$('#updbtn'), say=s=>{ btn.textContent=s; }; btn.disabled=true; say('Recherche…');
