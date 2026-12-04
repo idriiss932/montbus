@@ -20,11 +20,13 @@
   --shadow:0 1px 2px rgba(16,21,31,.06),0 8px 24px -12px rgba(16,21,31,.18);
   --txt:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --r:20px; --tab:68px;
 }
-@media (prefers-color-scheme:dark){
-  :root{--bg:#0d1016; --card:#161a22; --soft:#1f2530; --ink:#f2f4f8; --muted:#a4adbd; --bd:#2b3240;
+:root[data-theme=dark]{--bg:#0d1016; --card:#161a22; --soft:#1f2530; --ink:#f2f4f8; --muted:#a4adbd; --bd:#2b3240;
     --a1:#2f6df6; --a1t:#8fb4ff; --a1s:#1b2a4d; --a2:#2f6df6; --ok:#59d39a; --oks:#12301f; --warn:#ffd27a; --warns:#3a2c0a; --err:#ff9a90; --errs:#3a1714;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.7);}
-}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1016; --card:#161a22; --soft:#1f2530; --ink:#f2f4f8; --muted:#a4adbd; --bd:#2b3240;
+    --a1:#2f6df6; --a1t:#8fb4ff; --a1s:#1b2a4d; --a2:#2f6df6; --ok:#59d39a; --oks:#12301f; --warn:#ffd27a; --warns:#3a2c0a; --err:#ff9a90; --errs:#3a1714;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.7);}}
+:root[data-theme=dark] body,:root[data-theme=light] body{color-scheme:normal}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
 body{font:17px/1.45 var(--txt);background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;padding-bottom:calc(var(--tab) + 28px + env(safe-area-inset-bottom))}
@@ -181,7 +183,8 @@ body.popopen{padding-bottom:calc(var(--tab) + 380px + env(safe-area-inset-bottom
 .leg.end .dot{border-color:var(--a1);background:var(--a1)}.leg.start .dot{border-color:var(--ok)}
 .mapbox{position:relative;z-index:0;isolation:isolate;height:290px;border-radius:16px;margin-top:14px;overflow:hidden;border:1px solid var(--bd);background:var(--soft)}
 .mapbox .maplibregl-map{height:100%;font-family:var(--txt)}
-@media (prefers-color-scheme:dark){.mapbox .maplibregl-canvas{filter:invert(1) hue-rotate(180deg)}}
+:root[data-theme=dark] .mapbox .maplibregl-canvas{filter:invert(1) hue-rotate(180deg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .mapbox .maplibregl-canvas{filter:invert(1) hue-rotate(180deg)}}
 .mpop .maplibregl-popup-content{font:600 14.5px/1.4 var(--txt);color:var(--ink);background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 13px;box-shadow:0 18px 40px -12px rgba(0,0,0,.55)}
 .mpop .maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
 .mapbox .maplibregl-ctrl-group{border-radius:10px;overflow:hidden}
@@ -287,6 +290,72 @@ svg.map .pt{opacity:0}.j.open svg.map .pt{animation:pt .4s .8s both}
 body[data-tab=info] #status{display:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
+
+/* ---- nouveautés : animations, accueil, favoris, options, suivi ---- */
+@keyframes paneIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.panel>section:not([hidden]){animation:paneIn .34s cubic-bezier(.2,.8,.2,1)}
+.tabs button[aria-selected=true] .ti{animation:pop .4s cubic-bezier(.2,.8,.2,1)}
+.tabs button{transition:background .25s,color .25s}
+.hero{position:relative;overflow:hidden;margin:0 0 14px;padding:16px;border-radius:var(--r);color:#fff;background:linear-gradient(135deg,var(--a1),color-mix(in srgb,var(--a1) 52%,#000));box-shadow:var(--shadow)}
+.hero::before{content:"";position:absolute;inset:0;opacity:.2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170'%3E%3Cg fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M-10 125 C60 40 120 155 200 82 S340 18 420 72'/%3E%3Cpath d='M-10 38 C80 104 140 8 232 60 S352 142 420 100' opacity='.55'/%3E%3Cpath d='M60 -10 C90 60 40 110 110 180' opacity='.35'/%3E%3C/g%3E%3Cg fill='white'%3E%3Ccircle cx='62' cy='84' r='6'/%3E%3Ccircle cx='200' cy='82' r='6'/%3E%3Ccircle cx='322' cy='44' r='6'/%3E%3Ccircle cx='150' cy='62' r='4.5'/%3E%3Ccircle cx='84' cy='112' r='4'/%3E%3C/g%3E%3C/svg%3E") center/cover no-repeat;pointer-events:none}
+.hero>*{position:relative}
+.hero .hrw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hero .ht{font-weight:800;font-size:17px;line-height:1.25}.hero .ht small{display:block;font-weight:600;font-size:13.5px;opacity:.85;margin-bottom:2px}
+.hero .hb{flex:none;border:0;border-radius:99px;padding:10px 14px;font-weight:800;font-size:14px;color:#fff;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);cursor:pointer;transition:transform .15s,background .2s}
+.hero .hb:active{transform:scale(.95)}
+.near{display:grid;gap:8px;margin-top:12px}
+.nr{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.16);animation:fadeUp .4s both;animation-delay:calc(var(--i)*70ms)}
+.nr .line{flex:none}.nr .nh{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.25}.nr .nh small{display:block;font-weight:500;font-size:12.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nr b{flex:none;font-size:15px;font-variant-numeric:tabular-nums}
+.favs{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 2px;margin:0 -2px;scrollbar-width:none}
+.favs::-webkit-scrollbar{display:none}
+.fv{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:190px;border:1px solid var(--bd);border-radius:99px;padding:9px 14px;font-weight:700;font-size:14.5px;background:var(--card);color:var(--ink);cursor:pointer;transition:transform .15s,background .2s;white-space:nowrap}
+.fv span{overflow:hidden;text-overflow:ellipsis}.fv:active{transform:scale(.95)}
+.fv.empty,.fv.add{color:var(--muted);border-style:dashed;background:transparent;font-weight:600}
+.fv.ed{padding:9px 13px;color:var(--a1t);background:var(--a1s);border-color:transparent}
+.fv .x{font-style:normal;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--err);color:#fff;font-size:11px;margin-right:-6px}
+.opts{display:flex;gap:8px;overflow-x:auto;margin:0 -2px 12px;padding:2px;scrollbar-width:none}.opts::-webkit-scrollbar{display:none}
+.opts button{flex:none;border:1px solid var(--bd);border-radius:99px;padding:8px 13px;font-weight:700;font-size:13.5px;background:var(--card);cursor:pointer;color:var(--muted);transition:all .2s}
+.opts button.on{background:var(--a1);border-color:var(--a1);color:#fff}
+.acts{display:flex;gap:8px;margin:4px 0 14px}
+.act{flex:1;border:1px solid var(--bd);border-radius:14px;padding:12px 10px;font-weight:800;font-size:14.5px;background:var(--soft);cursor:pointer;transition:transform .15s}
+.act.go2{background:var(--a1);border-color:var(--a1);color:#fff}.act:active{transform:scale(.96)}
+#toast{position:fixed;left:50%;bottom:calc(var(--tab) + 22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;max-width:min(92vw,420px);padding:11px 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700;font-size:14.5px;box-shadow:var(--shadow);animation:fadeUp .3s both;text-align:center}
+#offline{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:150;padding:8px 14px;border-radius:99px;background:var(--warns);color:var(--warn);font-weight:800;font-size:13px;box-shadow:var(--shadow);white-space:nowrap;animation:fadeUp .3s both}
+.setbox{margin:0 0 12px;padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--bd);box-shadow:var(--shadow)}
+.setbox>b{display:block;margin-bottom:10px}
+.seg2{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px;border-radius:14px;background:var(--soft)}
+.seg2 button{border:0;border-radius:11px;padding:10px 2px;font-weight:700;font-size:13.5px;background:none;color:var(--muted);cursor:pointer;transition:all .2s}
+.seg2 button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.sw{display:flex;gap:12px;margin-top:12px;align-items:center}.sw small{color:var(--muted);font-weight:600}
+.sw button{width:34px;height:34px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 2px var(--bd);cursor:pointer;transition:transform .2s}
+.sw button.on{box-shadow:0 0 0 3px var(--ink);transform:scale(1.1)}
+#follow{position:fixed;inset:0;z-index:180;display:flex;flex-direction:column;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;animation:fadeUp .3s both}
+#follow[hidden]{display:none}
+#follow .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+#follow .fh b{font-size:19px}
+#follow .fx{border:0;border-radius:99px;padding:10px 16px;font-weight:800;background:var(--errs);color:var(--err);cursor:pointer}
+#follow .big{position:relative;overflow:hidden;padding:20px;border-radius:24px;background:linear-gradient(135deg,var(--a1),color-mix(in srgb,var(--a1) 52%,#000));color:#fff;box-shadow:var(--shadow)}
+#follow .big .ico{font-size:38px;line-height:1}
+#follow .big h3{margin:8px 0 2px;font-size:22px;line-height:1.2}
+#follow .big p{margin:0;opacity:.9;font-size:15.5px}
+#follow .cd{margin-top:12px;font:800 46px/1 var(--txt);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#follow .cd small{display:block;margin-top:6px;font-size:16px;font-weight:700;letter-spacing:0;opacity:.85}
+#follow .bar{height:7px;border-radius:9px;background:rgba(255,255,255,.28);margin-top:14px;overflow:hidden}
+#follow .bar i{display:block;height:100%;width:0;border-radius:9px;background:#fff;transition:width 1s linear}
+#follow .fw{display:none;margin-top:12px;padding:14px 16px;border-radius:16px;background:var(--warns);color:var(--warn);font-weight:800;font-size:16px;animation:fadeUp .3s both}
+#follow .fw.on{display:block}
+#follow .fl{display:grid;gap:8px;margin:16px 0}
+#follow .st{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--bd);opacity:.55}
+#follow .st.now{opacity:1;border-color:var(--a1);box-shadow:0 0 0 2px var(--a1s)}
+#follow .st.done{opacity:.45}.st.done .stt{text-decoration:line-through}
+#follow .st .sti{font-size:20px;flex:none}#follow .stt{flex:1;font-weight:700;font-size:15px;line-height:1.3}#follow .stt small{display:block;color:var(--muted);font-weight:500;font-size:13px}
+#follow .st time{font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+#follow .gpsb{border:1px dashed var(--bd);border-radius:14px;padding:12px;background:none;font-weight:700;color:var(--muted);cursor:pointer}
+body.following{overflow:hidden}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -300,7 +369,8 @@ body[data-tab=info] #status{display:none}
   <main>
     <div class="panel">
       <section id="pane-route">
-        <h2 class="title">Où va-t-on ?</h2>
+        <h2 class="title" id="hello">Où va-t-on ?</h2>
+        <div class="hero" id="hero"><div class="hrw"><div class="ht"><small id="herosub">Réseau TGM · Montauban</small><span id="heroline">Où veux-tu aller aujourd'hui ?</span></div><button type="button" class="hb" id="nearbtn">📍 Autour de moi</button></div><div class="near" id="near" hidden></div></div>
         <div class="route">
           <span class="pin a"><i></i></span>
           <span class="pin b"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>
@@ -308,6 +378,8 @@ body[data-tab=info] #status{display:none}
           <button class="swap" id="swap" title="Inverser" aria-label="Inverser départ et arrivée">⇅</button>
           <div class="field" id="fw-to"><input type="text" id="to" placeholder="Où vas-tu ?" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Arrivée"><span class="busy"></span><ul class="sug" id="sug-to" hidden></ul></div>
         </div>
+
+        <div class="favs" id="favs" role="group" aria-label="Favoris"></div>
 
         <div class="when">
           <div class="seg" role="radiogroup" aria-label="Type d'horaire">
@@ -351,6 +423,10 @@ body[data-tab=info] #status{display:none}
 
       <section id="pane-info" hidden>
         <h2 class="title">Infos</h2>
+        <div class="setbox"><b>Apparence</b>
+          <div class="seg2" id="themeseg" role="group" aria-label="Thème"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">☀️ Clair</button><button type="button" data-th="dark">🌙 Sombre</button><button type="button" data-th="night">🌗 Nuit auto</button></div>
+          <div class="sw" id="accseg" role="group" aria-label="Couleur"><small>Couleur</small><button type="button" data-acc="blue" style="background:#2563eb" aria-label="Bleu"></button><button type="button" data-acc="violet" style="background:#7c3aed" aria-label="Violet"></button><button type="button" data-acc="green" style="background:#0f9d6a" aria-label="Vert"></button><button type="button" data-acc="orange" style="background:#e8590c" aria-label="Orange"></button><button type="button" data-acc="pink" style="background:#d6336c" aria-label="Rose"></button></div>
+        </div>
         <div class="updbox"><div><b>Mettre à jour l'appli</b><small id="verlbl">Version —</small></div><button type="button" id="updbtn">↻ Mettre à jour</button></div>
         <div class="legal">
           <p class="lead">Application <b>non officielle</b> et indépendante. Elle n'est ni éditée, ni validée par TGM, le Grand Montauban ou la mairie.</p>
@@ -373,7 +449,8 @@ body[data-tab=info] #status{display:none}
               <li><b>Ta position</b> n'est utilisée que si tu touches le bouton de localisation. Elle reste sur ton appareil et n'est envoyée à aucun serveur.</li>
               <li><b>Ce que tu tapes</b> dans les champs d'adresse est envoyé à la Base Adresse Nationale (api-adresse.data.gouv.fr) et, pour les lieux, à Photon (photon.komoot.io) afin d'obtenir des suggestions.</li>
               <li><b>La carte et les horaires</b> sont chargés depuis OpenFreeMap, unpkg.com (bibliothèque de carte) et data.gouv.fr : ces services voient, comme tout site web, l'adresse IP de ton appareil.</li>
-              <li><b>Stocké sur ton appareil</b> : tes 5 dernières recherches, et une copie de l'application pour qu'elle démarre vite. Tu peux les effacer dans les réglages de ton navigateur.</li>
+              <li><b>Stocké sur ton appareil</b> : tes 5 dernières recherches, tes favoris (Maison, Travail…), tes réglages d'apparence, une copie des horaires pour le mode hors-ligne et une copie de l'application pour qu'elle démarre vite. Rien de tout cela n'est envoyé à un serveur ; tu peux tout effacer dans les réglages de ton navigateur.</li>
+              <li><b>Partager un trajet</b> crée un lien contenant seulement le départ, l'arrivée et l'heure : il n'est envoyé qu'à la personne que tu choisis.</li>
               <li>L'application est hébergée par GitHub Pages, qui peut enregistrer des journaux de connexion selon sa propre politique.</li>
             </ul>
           </details>
@@ -409,6 +486,9 @@ body[data-tab=info] #status{display:none}
     <div id="results" aria-live="polite"></div>
   </main>
 </div>
+
+<div id="offline" hidden>📴 Hors-ligne · horaires enregistrés</div>
+<div id="follow" hidden role="dialog" aria-label="Suivi du trajet"></div>
 
 <nav class="tabs" id="tabs" data-t="route" role="tablist" aria-label="Navigation">
   <button role="tab" id="tab-route" type="button" aria-selected="true"><span class="ti">🧭</span>Itinéraire</button>
@@ -551,8 +631,13 @@ tickLive(); setInterval(tickLive,15000);
 
 
 // ---------- horaires GTFS ----------
+const hasCaches=()=>{ try{ return typeof caches!=='undefined'; }catch(e){ return false; } };
+async function cachedGtfs(){ try{ if(!hasCaches()) return null; const c=await caches.open('data-gtfs'); const r=await c.match('gtfs-cache'); if(!r) return null; return {buf:await r.arrayBuffer(),at:+r.headers.get('x-saved')||0}; }catch(e){ return null; } }
+async function saveGtfs(buf){ try{ if(!hasCaches()) return; const c=await caches.open('data-gtfs'); await c.put('gtfs-cache',new Response(buf.slice(0),{headers:{'x-saved':String(Date.now())}})); }catch(e){} }
 async function fetchBuf(url){
-  const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status);
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),25000);
+  let r; try{ r=await fetch(url,{signal:ctl.signal}); } finally{ clearTimeout(to); }
+  if(!r.ok) throw new Error('HTTP '+r.status);
   const b=await r.arrayBuffer(); const u=new Uint8Array(b,0,2);
   if(u[0]!==0x50||u[1]!==0x4b) throw new Error('Pas un ZIP'); return b;
 }
@@ -565,12 +650,12 @@ async function candidateUrls(){
   }catch(e){}
   return urls.concat(FALLBACK_URLS);
 }
-async function initFeed(buf){
+async function initFeed(buf,note){
   setStatus('<div class="loadbar"></div><span>Analyse du réseau…</span>'); await sleep(30);
   feed=await E.loadFeed(buf);
   const f=y=>y.slice(6,8)+'/'+y.slice(4,6)+'/'+y.slice(0,4);
-  setStatus('<span class="ready"><i></i>'+feed.groups.length+' arrêts · horaires du '+f(feed.validFrom)+' au '+f(feed.validTo)+'</span>');
-  $('#loader').hidden=true; $('#go').disabled=false; checkRange(); renderLineList();
+  setStatus('<span class="ready"><i></i>'+feed.groups.length+' arrêts · horaires du '+f(feed.validFrom)+' au '+f(feed.validTo)+(note?' · '+note:'')+'</span>');
+  $('#loader').hidden=true; $('#go').disabled=false; checkRange(); renderLineList(); if(window.__feedReady) window.__feedReady();
 }
 function checkRange(){
   if(!feed) return; const y=ymdOf($('#date').value);
@@ -580,8 +665,13 @@ $('#date').addEventListener('change',checkRange);
 async function boot(){
   $('#loader').hidden=true;
   setStatus('<div class="loadbar"></div><span>Chargement des horaires du réseau…</span>');
-  const urls=await candidateUrls(); let buf=null;
+  const cached=await cachedGtfs(); let buf=null;
+  const fromCache=async why=>{ if(!cached) return false; try{ const d=new Date(cached.at); await initFeed(cached.buf,'copie du '+pad(d.getDate())+'/'+pad(d.getMonth()+1)); return true; }catch(e){ return false; } };
+  if(!navigator.onLine&&await fromCache()) return;
+  const urls=await candidateUrls();
   for(const u of urls){ try{ buf=await fetchBuf(u); break; }catch(e){} }
+  if(buf) saveGtfs(buf);
+  if(!buf&&await fromCache()) return;
   if(!buf){
     setStatus('<span>⚠️ Horaires non téléchargés.</span>');
     let framed=false; try{ framed=window.self!==window.top; }catch(e){ framed=true; }
@@ -619,7 +709,7 @@ async function poiSearch(q,signal){
 }
 function stopItems(q,n){
   if(!feed) return [];
-  return E.searchStops(feed,q,n||3).map(g=>({type:'stop',label:g.name,sub:'Arrêt de bus · '+g.ids.length+' quai'+(g.ids.length>1?'x':''),lat:g.lat,lon:g.lon,ids:g.ids}));
+  return E.searchStops(feed,q,n||3).map(g=>({type:'stop',label:nice(g.name),sub:'Arrêt de bus · '+g.ids.length+' quai'+(g.ids.length>1?'x':''),lat:g.lat,lon:g.lon,ids:g.ids}));
 }
 // surbrillance insensible aux accents
 function hl(text,q){
@@ -711,15 +801,15 @@ function attachSuggest(input,list,key,opts){
 const sgFrom=attachSuggest($('#from'),$('#sug-from'),'from',{gps:true,next:$('#to')});
 const sgTo=attachSuggest($('#to'),$('#sug-to'),'to',{enter:()=>$('#go').click()});
 
-function useGps(){
+function useGps(cb){
   const inp=$('#from');
   if(!navigator.geolocation){ notice('warn','Géolocalisation indisponible ici : saisis une adresse.'); return; }
-  inp.value='Localisation…'; $('#sug-from').hidden=true;
+  inp.value='Localisation…'; $('#sug-from').hidden=true; sel.from=null;
   navigator.geolocation.getCurrentPosition(p=>{
-    sel.from={type:'gps',label:'Ma position',lat:p.coords.latitude,lon:p.coords.longitude}; inp.value='Ma position'; $('#to').focus();
+    sel.from={type:'gps',label:'Ma position',lat:p.coords.latitude,lon:p.coords.longitude}; inp.value='Ma position'; if(cb) cb(); else $('#to').focus();
   },()=>{ inp.value=''; notice('warn','Position indisponible (autorisation refusée ou page sans accès à la géolocalisation) : saisis une adresse.'); },{enableHighAccuracy:true,timeout:8000});
 }
-$('#geo').onclick=useGps;
+$('#geo').onclick=()=>useGps();
 $('#swap').onclick=function(){
   const a=$('#from'),b=$('#to'); [a.value,b.value]=[b.value,a.value]; [sel.from,sel.to]=[sel.to,sel.from];
   this.classList.toggle('spin');
@@ -757,34 +847,53 @@ $('#go').onclick=async()=>{
     await sleep(450);
     let res; const o=point(a),d=point(b);
     if(arriveMode) res=E.search(feed,ymd,o,d,Math.max(0,target-3*3600),22).filter(j=>j.arrive<=target).slice(-3);
-    else res=E.search(feed,ymd,o,d,target,5).slice(0,4);
-    renderResults(res,a,b,arriveMode,target,ymd);
+    else res=E.search(feed,ymd,o,d,target,8).slice(0,6);
+    renderResults(res,a,b,arriveMode,target,ymd); try{ localStorage.setItem('mb_last',JSON.stringify({a:a.label,b:b.label})); }catch(e){}
   } finally { btn.disabled=false; tx.textContent='Chercher mon bus'; }
 };
 
-function renderResults(res,a,b,arriveMode,target,ymd){
+const OPT=Object.assign({sort:'time',direct:false},(()=>{ try{ return JSON.parse(localStorage.getItem('mb_opt')||'{}'); }catch(e){ return {}; } })());
+let LASTQ=null;
+const jWalk=j=>j.legs.reduce((s,l)=>s+(l.type==='walk'?l.sec:0),0);
+function applyOpts(raw){
+  let r=raw.slice(); if(OPT.direct) r=r.filter(j=>j.rides<=1);
+  const dur=j=>j.arrive-j.leave;
+  if(OPT.sort==='fast') r.sort((x,y)=>dur(x)-dur(y)||x.leave-y.leave);
+  else if(OPT.sort==='transfers') r.sort((x,y)=>x.rides-y.rides||x.arrive-y.arrive);
+  else if(OPT.sort==='walk') r.sort((x,y)=>jWalk(x)-jWalk(y)||x.arrive-y.arrive);
+  return r;
+}
+function optsHTML(){
+  const c=(k,l)=>'<button type="button" data-sort="'+k+'" class="'+(OPT.sort===k?'on':'')+'">'+l+'</button>';
+  return '<div class="opts" id="opts" role="group" aria-label="Options d\'itinéraire">'+c('time','🕐 Horaire')+c('fast','⚡ Plus rapide')+c('transfers','🔁 Moins de correspondances')+c('walk','🚶 Moins de marche')
+    +'<button type="button" data-direct="1" class="'+(OPT.direct?'on':'')+'">➡️ Direct seulement</button></div>';
+}
+function renderResults(raw,a,b,arriveMode,target,ymd,keepScroll){
+  LASTQ={raw,a,b,arriveMode,target,ymd}; const res=applyOpts(raw);
   const out=$('#results'); let html='';
   const crow=E.distM(a.lat,a.lon,b.lat,b.lon), walkS=E.walkSec(crow);
   if(crow<2500){
     const best=res.length?Math.min(...res.map(j=>j.arrive-j.leave)):Infinity;
     html+='<div class="walkhint">🚶 <span>À pied : environ <b>'+durStr(walkS)+'</b> ('+(crow*1.3<1000?Math.round(crow*1.3/10)*10+' m':(crow*1.3/1000).toFixed(1)+' km')+')'+(walkS<best?' — plus rapide qu\'en bus !':'')+'</span></div>';
   }
+  if(raw.length&&!res.length){ html+=optsHTML()+'<div class="notice warn">Aucun trajet <b>direct</b> à cette heure. Désactive « Direct seulement » pour voir les trajets avec correspondance.</div>'; out.innerHTML=html; return; }
   if(!res.length){
     html+='<div class="notice warn">Aucun trajet en bus '+(arriveMode?'pour arriver avant '+fmt(target):'après '+fmt(target))+' ce jour-là. Le départ ou l\'arrivée est peut-être à plus d\'1 km d\'un arrêt, ou le service est terminé. Essaie une autre heure.</div>';
     out.innerHTML=html; return;
   }
   const now=new Date(); const today=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate()); const nowSec=now.getHours()*3600+now.getMinutes()*60;
   const bestIdx=res.reduce((bi,j,i)=>j.arrive<res[bi].arrive?i:bi,0);
+  if(raw.length>1||OPT.direct) html+=optsHTML();
   res.forEach((j,i)=>{ const soon=(ymd===today&&!arriveMode)?Math.round((j.leave-nowSec)/60):null; html+=journeyHTML(j,a,b,i,i===bestIdx,soon); });
   out.innerHTML=html;
-  JR={res,a,b};
+  JR={res,a,b,ymd,arriveMode,target};
   const openCard=(el,force)=>{ const o=force||el.classList.toggle('open'); if(force) el.classList.add('open'); el.querySelector('.hd').setAttribute('aria-expanded',o);
     if(o){ const box=el.querySelector('.mapbox'); setTimeout(()=>initMap(box),520); } };
   out.querySelectorAll('.j').forEach((el,i)=>{
     el.querySelector('.hd').addEventListener('click',()=>openCard(el));
-    if(i===0) setTimeout(()=>openCard(el,true),500);
+    if(i===0) setTimeout(()=>openCard(el,true),keepScroll?60:500);
   });
-  out.scrollIntoView({behavior:'smooth',block:'start'});
+  if(!keepScroll) out.scrollIntoView({behavior:'smooth',block:'start'});
 }
 let JR=null,MLP=null;
 function loadMapLibre(){
@@ -802,11 +911,27 @@ function preInv(hex){
   return 'rgb('+Math.round(255-R)+','+Math.round(255-G)+','+Math.round(255-B)+')';
 }
 function dot(color,size,border){ const e=document.createElement('div'); e.style.cssText='width:'+size+'px;height:'+size+'px;border-radius:50%;background:#fff;border:'+border+'px solid '+color+';box-shadow:0 4px 12px rgba(0,0,0,.45);cursor:pointer'; return e; }
+function cutLine(c,f){
+  if(f>=1) return c; const d=[0]; for(let i=1;i<c.length;i++) d.push(d[i-1]+Math.hypot(c[i][0]-c[i-1][0],(c[i][1]-c[i-1][1])*1.4));
+  const tot=d[d.length-1]||1, tgt=tot*f, out=[c[0]];
+  for(let i=1;i<c.length;i++){ if(d[i]<=tgt) out.push(c[i]); else { const k=(tgt-d[i-1])/((d[i]-d[i-1])||1); out.push([c[i-1][0]+(c[i][0]-c[i-1][0])*k,c[i-1][1]+(c[i][1]-c[i-1][1])*k]); break; } }
+  return out.length<2?[c[0],c[0]]:out;
+}
+function animateRides(map,rides){
+  try{
+    const src=map.getSource('ride'); if(!src||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const full=rides.map(r=>r.geometry.coordinates), t0=performance.now(), D=1300;
+    const frame=now=>{ const p=Math.min(1,(now-t0)/D), e=1-Math.pow(1-p,3);
+      src.setData({type:'FeatureCollection',features:rides.map((r,i)=>({type:'Feature',properties:r.properties,geometry:{type:'LineString',coordinates:cutLine(full[i],e)}}))});
+      if(p<1) requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  }catch(e){}
+}
 async function initMap(box){
   if(!box||box.dataset.done||!JR) return; box.dataset.done='1';
   const j=JR.res[+box.dataset.i], a=JR.a, b=JR.b; if(!j) return;
   const ok=await loadMapLibre(); let map;
-  const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark=isDark();
   try{
     if(!ok) throw new Error('lib');
     box.innerHTML='';
@@ -831,6 +956,7 @@ async function initMap(box){
     map.addLayer({id:'walk',type:'line',source:'walk',layout:{'line-cap':'round'},paint:{'line-color':col('#6b5b73'),'line-width':4,'line-dasharray':[0.2,2]}});
     map.addLayer({id:'ride-case',type:'line',source:'ride',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':col(dark?'#14121c':'#ffffff'),'line-width':11}});
     map.addLayer({id:'ride',type:'line',source:'ride',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','c'],'line-width':6.5}});
+    animateRides(map,rides);
     const pop=h=>new maplibregl.Popup({offset:14,closeButton:false,className:'mpop'}).setHTML(h);
     for(const l of j.legs) if(l.type==='ride'){
       const c=routeColor(l.route);
@@ -849,7 +975,7 @@ function legHTML(l,k){
     const sub=l.kind==='transfer'?'Correspondance à pied':(l.kind==='access'?'Marche jusqu\'à l\'arrêt':'Marche jusqu\'à ta destination');
     return '<div class="leg walk" style="--k:'+k+'"><div class="t"></div><div class="rail"></div><div class="body">🚶 <b>'+mins(l.sec)+' min</b>'+(l.dist?' · '+l.dist+' m':'')+'<div class="sub">'+sub+'</div></div></div>';
   }
-  const c=routeColor(l.route), n=l.stops.length-1, st=i=>feed.stops[i].name;
+  const c=routeColor(l.route), n=l.stops.length-1, st=i=>nice(feed.stops[i].name);
   return '<div class="leg" style="--k:'+k+';--c:'+c+'"><div class="t">'+fmt(l.dep)+'</div><div class="rail"><span class="dot"></span></div><div class="body"><b>'+esc(st(l.from))+'</b><div class="sub">'+badge(l.route)+' direction <b>'+esc(l.headsign)+'</b> · '+n+' arrêt'+(n>1?'s':'')+'</div></div></div>'
     +'<div class="leg" style="--k:'+(k+1)+';--c:'+c+'"><div class="t">'+fmt(l.arr)+'</div><div class="rail"><span class="dot"></span></div><div class="body"><b>'+esc(st(l.to))+'</b><div class="sub">Descendre ici</div></div></div>';
 }
@@ -867,6 +993,7 @@ function journeyHTML(j,a,b,i,best,soon){
   h+='<div class="leg start" style="--k:'+(k++)+'"><div class="t">'+fmt(j.leave)+'</div><div class="rail"><span class="dot"></span></div><div class="body"><b>'+esc(a.label)+'</b><div class="sub">Départ</div></div></div>';
   for(const l of j.legs){ h+=legHTML(l,k); k+=(l.type==='ride'?2:1); }
   h+='<div class="leg end" style="--k:'+k+'"><div class="t">'+fmt(j.arrive)+'</div><div class="rail"><span class="dot"></span></div><div class="body"><b>'+esc(b.label)+'</b><div class="sub">Arrivée</div></div></div>';
+  h+='<div class="acts"><button type="button" class="act" data-share="'+i+'">↗ Partager</button><button type="button" class="act go2" data-follow="'+i+'">▶ Suivre ce trajet</button></div>';
   h+='<div class="mapbox" data-i="'+i+'"><div class="ml">Chargement de la carte…</div></div></div></div></div></article>';
   return h;
 }
@@ -998,7 +1125,7 @@ async function renderLineMap(){
   const ok=await loadMapLibre();
   if(!ok){ box.innerHTML='<div class="ml">La carte nécessite une connexion internet.</div>'; return; }
   if(LS.map||!LS.route) return;
-  const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches, col=c=>dark?preInv(c):c, color=routeColor(LS.line);
+  const dark=isDark(), col=c=>dark?preInv(c):c, color=routeColor(LS.line);
   let map; box.innerHTML='';
   try{ map=new maplibregl.Map({container:box,style:'https://tiles.openfreemap.org/styles/'+(dark?'positron':'liberty'),bounds:LS.cur.bounds,fitBoundsOptions:{padding:46,maxZoom:16},attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false}); }
   catch(err){ box.innerHTML='<div class="ml">Carte indisponible sur cet appareil.</div>'; return; }
@@ -1062,6 +1189,229 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   let reloading=false, had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!had){ had=true; return; } if(reloading) return; reloading=true; location.reload(); });
 }
+
+
+// ================= nouveautés =================
+function toast(msg){ let el=$('#toast'); if(el) el.remove(); el=document.createElement('div'); el.id='toast'; el.setAttribute('role','status'); el.textContent=msg; document.body.appendChild(el); clearTimeout(toast.t); toast.t=setTimeout(()=>el.remove(),2600); }
+const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } };
+const lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+const ymdOfDate=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+
+// ---- thème & couleur
+const TH={mode:lsGet('mb_theme','auto'),acc:lsGet('mb_acc','blue')};
+const ACC={blue:'#2563eb',violet:'#7c3aed',green:'#0f9d6a',orange:'#e8590c',pink:'#d6336c'};
+function isDark(){ const m=document.documentElement.dataset.theme; if(m) return m==='dark'; return !!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches); }
+function applyTheme(){
+  const r=document.documentElement; let m=TH.mode;
+  if(m==='night'){ const h=new Date().getHours(); m=(h>=19||h<7)?'dark':'light'; }
+  if(m==='auto') delete r.dataset.theme; else r.dataset.theme=m;
+  const dk=isDark(), c=ACC[TH.acc]||ACC.blue;
+  if(TH.acc==='blue'){ ['--a1','--a1t','--a1s','--a2'].forEach(k=>r.style.removeProperty(k)); }
+  else{
+    r.style.setProperty('--a1',c); r.style.setProperty('--a2',c);
+    r.style.setProperty('--a1t',dk?'color-mix(in srgb,'+c+' 55%,white)':'color-mix(in srgb,'+c+' 78%,black)');
+    r.style.setProperty('--a1s',dk?'color-mix(in srgb,'+c+' 26%,#161a22)':'color-mix(in srgb,'+c+' 13%,white)');
+  }
+  document.querySelectorAll('meta[name=theme-color]').forEach(x=>x.content=dk?'#0d1016':'#f3f4f7');
+  document.querySelectorAll('#themeseg button').forEach(b=>b.classList.toggle('on',b.dataset.th===TH.mode));
+  document.querySelectorAll('#accseg button').forEach(b=>b.classList.toggle('on',b.dataset.acc===TH.acc));
+}
+$('#themeseg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; TH.mode=b.dataset.th; lsSet('mb_theme',TH.mode); applyTheme(); });
+$('#accseg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; TH.acc=b.dataset.acc; lsSet('mb_acc',TH.acc); applyTheme(); });
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme); }catch(e){}
+setInterval(()=>{ if(TH.mode==='night') applyTheme(); },300000);
+applyTheme();
+
+// ---- accueil : salutation + autour de moi
+(function(){ const h=new Date().getHours(); $('#hello').textContent=(h<5?'Bonne nuit':h<18?'Bonjour':'Bonsoir')+' 👋'; })();
+const NEAR={pos:null,timer:null};
+function nearbyRender(){
+  const box=$('#near'); if(!feed||!NEAR.pos) return;
+  const {lat,lon}=NEAR.pos, now=new Date(), ymd=ymdOfDate(now), nowSec=now.getHours()*3600+now.getMinutes()*60;
+  if(ymd<feed.validFrom||ymd>feed.validTo){ box.hidden=false; box.innerHTML='<div class="nr" style="--i:0"><span class="nh">Pas d\'horaires pour aujourd\'hui</span></div>'; return; }
+  const gs=feed.groups.map(g=>({g,d:E.distM(lat,lon,g.lat,g.lon)})).filter(x=>x.d<=800).sort((a,b)=>a.d-b.d).slice(0,4);
+  let items=[]; for(const {g,d} of gs) for(const x of E.departures(feed,ymd,g.ids,nowSec,10)) items.push({g,d,x});
+  items.sort((a,b)=>a.x.dep-b.x.dep); const seen=new Set(), rows=[];
+  for(const it of items){ const k=it.x.route.short+'|'+it.x.headsign+'|'+it.g.name; if(seen.has(k)) continue; seen.add(k); rows.push(it); if(rows.length>=4) break; }
+  box.hidden=false;
+  if(!rows.length){ box.innerHTML='<div class="nr" style="--i:0"><span class="nh">'+(gs.length?'Plus de bus aujourd\'hui près de toi':'Aucun arrêt à moins de 800 m')+'</span></div>'; $('#heroline').textContent=gs.length?'Service terminé pour ce soir':'Aucun arrêt tout près'; return; }
+  const m0=Math.round((rows[0].x.dep-nowSec)/60);
+  $('#heroline').textContent='Prochain bus : '+rows[0].x.route.short+' '+(m0<=0?'maintenant':'dans '+m0+' min');
+  box.innerHTML=rows.map((r,i)=>{ const m=Math.round((r.x.dep-nowSec)/60);
+    return '<div class="nr" style="--i:'+i+'">'+badge(r.x.route)+'<span class="nh">'+esc(nice(r.x.headsign||''))+'<small>'+esc(nice(r.g.name))+' · '+Math.round(r.d/10)*10+' m</small></span><b>'+(m<=0?'Maintenant':fmt(r.x.dep))+(m>0&&m<=60?'<br><small style="font-weight:600;opacity:.85">'+m+' min</small>':'')+'</b></div>'; }).join('');
+}
+function nearby(auto){
+  if(!navigator.geolocation){ if(!auto) toast('Géolocalisation indisponible ici.'); return; }
+  const btn=$('#nearbtn'); if(!auto) btn.textContent='Recherche…';
+  navigator.geolocation.getCurrentPosition(p=>{ NEAR.pos={lat:p.coords.latitude,lon:p.coords.longitude}; btn.textContent='↻ Actualiser'; nearbyRender(); clearInterval(NEAR.timer); NEAR.timer=setInterval(nearbyRender,30000); },
+    ()=>{ btn.textContent='📍 Autour de moi'; if(!auto) toast('Position refusée ou indisponible.'); },{enableHighAccuracy:true,timeout:9000,maximumAge:20000});
+}
+$('#nearbtn').onclick=()=>{ if(!feed){ toast('Horaires en cours de chargement…'); return; } nearby(false); };
+
+// ---- favoris
+function favs(){ try{ const f=JSON.parse(lsGet('mb_favs','{}')); return {home:f.home||null,work:f.work||null,list:f.list||[]}; }catch(e){ return {home:null,work:null,list:[]}; } }
+function saveFavs(f){ lsSet('mb_favs',JSON.stringify(f)); }
+let favEdit=false;
+const shortLbl=s=>{ s=String(s||'').split(',')[0]; return s.length>22?s.slice(0,21)+'…':s; };
+function renderFavs(){
+  const f=favs(); let h='';
+  const chip=(k,ico,name,it)=>it?'<button type="button" class="fv" data-k="'+k+'">'+ico+' <span>'+esc(name)+'</span>'+(favEdit?'<i class="x" data-del="'+k+'">✕</i>':'')+'</button>':'<button type="button" class="fv empty" data-k="'+k+'">＋ '+name+'</button>';
+  h+=chip('home','🏠','Maison',f.home)+chip('work','💼','Travail',f.work);
+  f.list.forEach((it,i)=>{ h+=chip('l'+i,'⭐',shortLbl(it.label),it); });
+  if(f.list.length<6) h+='<button type="button" class="fv add" data-k="add">＋ Favori</button>';
+  if(f.home||f.work||f.list.length) h+='<button type="button" class="fv ed" data-k="edit" aria-label="Modifier les favoris">'+(favEdit?'✓ Fini':'✎')+'</button>';
+  $('#favs').innerHTML=h;
+}
+function setDest(it,thenGo){
+  sel.to=it; $('#to').value=it.label; notice('','');
+  if(!$('#from').value.trim()||$('#from').value==='Localisation…') useGps(thenGo?()=>$('#go').click():undefined);
+  else if(thenGo) $('#go').click();
+}
+$('#favs').addEventListener('click',async e=>{
+  const b=e.target.closest('.fv'); if(!b) return; const k=b.dataset.k; let f=favs();
+  if(k==='edit'){ favEdit=!favEdit; renderFavs(); return; }
+  const del=e.target.dataset&&e.target.dataset.del;
+  if(del){ if(del==='home') f.home=null; else if(del==='work') f.work=null; else f.list.splice(+del.slice(1),1); saveFavs(f); renderFavs(); toast('Favori supprimé'); return; }
+  if(k==='add'||b.classList.contains('empty')){
+    const inp=$('#to'); const it=inp.value.trim()?await resolve('to',inp):null;
+    if(!it||it.type==='gps'){ notice('info','Tape d\'abord une adresse ou un arrêt dans <b>« Où vas-tu ? »</b>, puis touche <b>'+(k==='home'?'＋ Maison':k==='work'?'＋ Travail':'＋ Favori')+'</b> pour l\'enregistrer.'); inp.focus(); return; }
+    const rec={type:'fav',label:it.label,sub:it.sub,lat:it.lat,lon:it.lon};
+    if(k==='home') f.home=rec; else if(k==='work') f.work=rec; else if(!f.list.some(x=>x.label===rec.label)) f.list.push(rec);
+    saveFavs(f); renderFavs(); notice('',''); toast('✓ '+(k==='home'?'Maison':k==='work'?'Travail':'Favori')+' enregistré'); return;
+  }
+  const it=k==='home'?f.home:k==='work'?f.work:f.list[+k.slice(1)]; if(it) setDest(it);
+});
+renderFavs();
+
+// ---- options d'itinéraire
+$('#results').addEventListener('click',e=>{
+  const o=e.target.closest('#opts button');
+  if(o){ if(o.dataset.sort) OPT.sort=o.dataset.sort; if(o.dataset.direct) OPT.direct=!OPT.direct; lsSet('mb_opt',JSON.stringify(OPT));
+    if(LASTQ) renderResults(LASTQ.raw,LASTQ.a,LASTQ.b,LASTQ.arriveMode,LASTQ.target,LASTQ.ymd,true); return; }
+  const s=e.target.closest('[data-share]'); if(s){ shareJourney(+s.dataset.share); return; }
+  const f=e.target.closest('[data-follow]'); if(f){ startFollow(+f.dataset.follow); return; }
+});
+
+// ---- partage
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+function shareURL(){
+  const q=JR; const ymd=q.ymd, tt=q.arriveMode?q.target:q.target;
+  const pt=x=>[x.label,+(+x.lat).toFixed(5),+(+x.lon).toFixed(5)];
+  const o={a:pt(q.a),b:pt(q.b),d:ymd,t:fmt(tt),m:q.arriveMode?'a':'d'};
+  return location.href.split('#')[0].split('?')[0]+'#t='+b64e(o);
+}
+async function shareJourney(i){
+  const q=JR; if(!q||!q.res[i]) return; const j=q.res[i];
+  const rides=j.legs.filter(l=>l.type==='ride').map(l=>l.route.short).join(' → ');
+  const url=shareURL();
+  const text='🚌 '+q.a.label+' → '+q.b.label+'\nDépart '+fmt(j.leave)+' · arrivée '+fmt(j.arrive)+' ('+durStr(j.arrive-j.leave)+')'+(rides?' · ligne '+rides:'')+'\n';
+  try{
+    if(navigator.share){ await navigator.share({title:'Mon trajet en bus',text,url}); return; }
+  }catch(e){ if(e&&e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(text+url); toast('Lien copié ✓'); }
+  catch(e){ window.prompt('Copie ce lien :',text+url); }
+}
+function handleHash(){
+  const h=location.hash.replace(/^#/,''); if(!h||!feed) return;
+  const prm=new URLSearchParams(h);
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+  if(prm.get('t')){
+    try{
+      const o=b64d(prm.get('t')); const mk=a=>({type:'fav',label:String(a[0]).slice(0,120),lat:+a[1],lon:+a[2]});
+      const A=mk(o.a),B=mk(o.b); if(![A.lat,A.lon,B.lat,B.lon].every(Number.isFinite)) return;
+      sel.from=A; sel.to=B; $('#from').value=A.label; $('#to').value=B.label;
+      document.querySelector('input[name=mode][value='+(o.m==='a'?'arrive':'depart')+']').checked=true;
+      const d=String(o.d||''), tm=String(o.t||'').split(':');
+      if(/^\d{8}$/.test(d)&&tm.length===2){ when.dt=new Date(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8),+tm[0],+tm[1]); syncWhen(true); }
+      toast('Trajet partagé chargé'); setTimeout(()=>$('#go').click(),300);
+    }catch(e){}
+  } else if(prm.get('go')){
+    const f=favs(), it=prm.get('go')==='home'?f.home:f.work;
+    if(!it){ toast('Enregistre d\'abord ton '+(prm.get('go')==='home'?'domicile':'travail')+' (＋ Maison / ＋ Travail).'); return; }
+    setNow(); sel.to=it; $('#to').value=it.label; useGps(()=>$('#go').click());
+  }
+}
+window.__feedReady=()=>{ handleHash(); try{ if(navigator.permissions) navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted') nearby(true); }).catch(()=>{}); }catch(e){} };
+
+// ---- suivi du trajet
+const FO={j:null,a:null,b:null,segs:[],timer:null,wl:null,alerted:{},watch:null,pos:null};
+function buildSegs(j,a,b){
+  const segs=[]; let cur=j.leave; const nm=i=>nice(feed.stops[i].name);
+  const L=j.legs;
+  segs.push({k:'pre',t0:-1,t1:j.leave,ico:'⏰',title:'Prépare-toi',sub:'Départ de '+a.label+' à '+fmt(j.leave)});
+  L.forEach((l,idx)=>{
+    if(l.type==='walk'){
+      const nxt=L.slice(idx+1).find(x=>x.type==='ride'); const to=nxt?'l\'arrêt '+nm(nxt.from):b.label;
+      segs.push({k:'walk',t0:cur,t1:cur+l.sec,ico:'🚶',title:'Marche jusqu\'à '+to,sub:mins(l.sec)+' min'+(l.dist?' · '+l.dist+' m':'')}); cur+=l.sec;
+    } else {
+      if(l.dep>cur) segs.push({k:'wait',t0:cur,t1:l.dep,ico:'⏳',title:'Attends le bus '+l.route.short,sub:'à '+nm(l.from)+' · direction '+nice(l.headsign||''),ride:l});
+      segs.push({k:'ride',t0:l.dep,t1:l.arr,ico:'🚌',title:'Bus '+l.route.short+' · descends à '+nm(l.to),sub:(l.stops.length-1)+' arrêt'+(l.stops.length>2?'s':'')+' · arrivée '+fmt(l.arr),ride:l}); cur=l.arr;
+    }
+  });
+  segs.push({k:'end',t0:j.arrive,t1:Infinity,ico:'🎉',title:'Tu es arrivé !',sub:b.label});
+  return segs;
+}
+function startFollow(i){
+  const q=JR; if(!q||!q.res[i]) return; const j=q.res[i];
+  if(q.ymd!==ymdOfDate(new Date())){ toast('Le suivi est disponible pour un trajet d\'aujourd\'hui.'); return; }
+  FO.j=j; FO.a=q.a; FO.b=q.b; FO.segs=buildSegs(j,q.a,q.b); FO.alerted={};
+  const box=$('#follow');
+  box.innerHTML='<div class="fh"><b>Suivi du trajet</b><button type="button" class="fx" id="fstop">Arrêter</button></div>'
+    +'<div class="big"><div class="ico" id="fico"></div><h3 id="ftitle"></h3><p id="fsub"></p><div class="cd" id="fcd"></div><div class="bar"><i id="fbar"></i></div></div>'
+    +'<div class="fw" id="fwarn" role="alert"></div><div class="fl" id="flist"></div>'
+    +'<button type="button" class="gpsb" id="fgps">📍 Activer ma position pour plus de précision</button>';
+  box.hidden=false; document.body.classList.add('following');
+  $('#fstop').onclick=stopFollow; $('#fgps').onclick=followGps;
+  tickFollow(); clearInterval(FO.timer); FO.timer=setInterval(tickFollow,1000);
+  try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(w=>{ FO.wl=w; }).catch(()=>{}); }catch(e){}
+  try{ if('Notification' in window&&Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+}
+function stopFollow(){
+  clearInterval(FO.timer); FO.timer=null; $('#follow').hidden=true; document.body.classList.remove('following');
+  try{ FO.wl&&FO.wl.release(); }catch(e){} FO.wl=null; if(FO.watch!=null){ try{ navigator.geolocation.clearWatch(FO.watch); }catch(e){} FO.watch=null; } FO.pos=null;
+}
+function followGps(){
+  if(!navigator.geolocation){ toast('Géolocalisation indisponible.'); return; }
+  if(FO.watch!=null) return; $('#fgps').textContent='📍 Position activée';
+  FO.watch=navigator.geolocation.watchPosition(p=>{ FO.pos={lat:p.coords.latitude,lon:p.coords.longitude}; },()=>{ $('#fgps').textContent='📍 Position indisponible'; },{enableHighAccuracy:true,maximumAge:5000});
+}
+function beep(){ try{ const C=window.AudioContext||window.webkitAudioContext; if(!C) return; const c=new C(), o=c.createOscillator(), g=c.createGain(); o.frequency.value=880; g.gain.value=.15; o.connect(g); g.connect(c.destination); o.start(); setTimeout(()=>{ o.stop(); c.close(); },350); }catch(e){} }
+function followAlert(key,msg){
+  if(FO.alerted[key]) return; FO.alerted[key]=1;
+  const w=$('#fwarn'); if(w){ w.textContent='🔔 '+msg; w.classList.add('on'); }
+  try{ navigator.vibrate&&navigator.vibrate([300,150,300,150,600]); }catch(e){} beep();
+  try{ if('Notification' in window&&Notification.permission==='granted'){ if(REG&&REG.showNotification) REG.showNotification('Montauban en bus',{body:msg,tag:'follow',vibrate:[300,150,300]}); else new Notification('Montauban en bus',{body:msg}); } }catch(e){}
+}
+function tickFollow(){
+  if(!FO.j||$('#follow').hidden) return;
+  const n=new Date(), s=n.getHours()*3600+n.getMinutes()*60+n.getSeconds(), S=FO.segs;
+  let ci=S.findIndex(x=>s<x.t1); if(ci<0) ci=S.length-1; const c=S[ci];
+  $('#fico').textContent=c.ico; $('#ftitle').textContent=c.title; $('#fsub').textContent=c.sub;
+  const rem=c.t1-s; const fmtCd=r=>{ r=Math.max(0,Math.round(r)); const m=Math.floor(r/60), ss=r%60; return m>=60?Math.floor(m/60)+' h '+pad(m%60)+' min':(m>0?m+' min '+pad(ss)+' s':ss+' s'); };
+  if(c.k==='end') $('#fcd').innerHTML='✓';
+  else $('#fcd').innerHTML=fmtCd(rem)+'<small> '+(c.k==='pre'?'avant le départ':c.k==='ride'?'avant ta descente':c.k==='wait'?'avant le bus':'de marche')+'</small>';
+  const span=(c.t1-Math.max(c.t0,c.k==='pre'?s-1:c.t0)); const pr=c.k==='end'?1:c.k==='pre'?0:Math.min(1,Math.max(0,(s-c.t0)/Math.max(1,c.t1-c.t0)));
+  $('#fbar').style.width=Math.round(pr*100)+'%';
+  // alertes
+  if(c.k==='ride'){
+    const l=c.ride; const st=feed.stops[l.to];
+    if(rem<=120) followAlert('r2-'+ci,'Prépare-toi : descente à '+nice(st.name)+' dans ~'+Math.max(1,Math.round(rem/60))+' min');
+    if(rem<=25) followAlert('r0-'+ci,'Descends au prochain arrêt : '+nice(st.name));
+    if(FO.pos){ const d=E.distM(FO.pos.lat,FO.pos.lon,st.lat,st.lon); if(d<350) followAlert('g-'+ci,'Ton arrêt '+nice(st.name)+' est à ~'+Math.round(d/10)*10+' m'); }
+  }
+  if(c.k==='wait'&&rem<=60) followAlert('w-'+ci,'Ton bus '+c.ride.route.short+' arrive : sois prêt à monter');
+  if(c.k==='pre'&&rem<=300) followAlert('p-'+ci,'Il est temps de partir dans '+Math.max(1,Math.round(rem/60))+' min');
+  if(c.k==='end') followAlert('end','Tu es arrivé à destination');
+  $('#flist').innerHTML=S.filter(x=>x.k!=='pre'||ci===0).map(x=>{ const idx=S.indexOf(x); const cls=idx<ci?'done':idx===ci?'now':''; return '<div class="st '+cls+'"><span class="sti">'+x.ico+'</span><span class="stt">'+esc(x.title)+'<small>'+esc(x.sub)+'</small></span><time>'+(x.k==='end'?fmt(FO.j.arrive):x.k==='pre'?'':fmt(x.t0))+'</time></div>'; }).join('');
+}
+
+// ---- hors-ligne
+function netState(){ const off=!navigator.onLine; $('#offline').hidden=!off; }
+window.addEventListener('offline',()=>{ netState(); });
+window.addEventListener('online',()=>{ netState(); toast('Connexion rétablie'); });
+netState();
+
 
 setNow(); boot();
 })();

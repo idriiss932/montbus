@@ -19,3 +19,7 @@ Pas de compte, de cookies, de publicité ni de statistiques. La position GPS (si
 
 ## Garantie
 Horaires théoriques, sans temps réel, fournis « en l'état » et sans garantie.
+
+
+## Données stockées sur l'appareil
+Favoris (Maison, Travail…), réglages d'apparence, dernières recherches, copie des horaires pour le mode hors-ligne : uniquement dans le navigateur de l'utilisateur, jamais envoyés à un serveur. Un lien de partage contient seulement départ, arrivée et heure.
