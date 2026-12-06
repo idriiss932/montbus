@@ -1,15 +1,18 @@
-
+/* Montauban en bus — moteur GTFS + calcul d'itinéraires (Connection Scan Algorithm).
+ * Aucune dépendance. Tourne dans un Web Worker (voir app.js) ou, à défaut, sur le fil principal. */
 (function(root){
 'use strict';
-const BUF = 45;            // marge de correspondance (s)
-const WALK_SPEED = 1.2;    // m/s
-const DETOUR = 1.3;        // facteur "à vol d'oiseau" -> distance réelle
-const ACCESS_RADIUS = 1000;// m, marche max départ/arrivée
-const FOOT_RADIUS = 300;   // m, correspondances à pied entre arrêts
+const BUF = 45;             // marge de correspondance (s)
+const WALK_SPEED = 1.2;     // m/s
+const DETOUR = 1.3;         // facteur « à vol d'oiseau » -> distance réelle
+const ACCESS_RADIUS = 1000; // m, marche max départ/arrivée
+const FOOT_RADIUS = 300;    // m, correspondances à pied entre arrêts
 const DAY = 86400;
+const DAY_MIN = -1800, DAY_MAX = DAY + 8*3600;   // fenêtre de connexions retenues autour du jour demandé
 
 function norm(s){ return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
 
+// ---------- CSV ----------
 function splitLine(line){
   if(line.indexOf('"')<0) return line.split(',');
   const out=[]; let f='', q=false;
@@ -22,26 +25,123 @@ function splitLine(line){
   }
   out.push(f); return out;
 }
-function table(text){
-  if(!text) return [];
-  const lines=text.split('\n');
-  const hdr=splitLine(lines[0].replace(/\r$/,'').replace(/^﻿/,'')).map(h=>h.trim());
-  const rows=[];
-  for(let i=1;i<lines.length;i++){
-    let l=lines[i]; if(l.charCodeAt(l.length-1)===13) l=l.slice(0,-1);
+// Parcourt un CSV ligne à ligne sans construire de gros tableaux. fn(valeurs) ; renvoie l'index des colonnes.
+function scan(text, fn){
+  if(!text) return {};
+  const n=text.length; let e=text.indexOf('\n'); if(e<0) e=n;
+  let hl=text.slice(0,e); if(hl.charCodeAt(0)===0xFEFF) hl=hl.slice(1); if(hl.charCodeAt(hl.length-1)===13) hl=hl.slice(0,-1);
+  const idx={}; splitLine(hl).forEach((h,i)=>{ h=h.trim(); if(!(h in idx)) idx[h]=i; });
+  let p=e+1;
+  while(p<n){
+    let q=text.indexOf('\n',p); if(q<0) q=n;
+    let l=text.slice(p,q); p=q+1;
+    if(l.charCodeAt(l.length-1)===13) l=l.slice(0,-1);
     if(!l) continue;
-    const v=splitLine(l); const o={};
-    for(let k=0;k<hdr.length;k++) o[hdr[k]]=v[k]===undefined?'':v[k];
-    rows.push(o);
+    if(l.indexOf('"')>=0){            // champ entre guillemets contenant un saut de ligne : on recolle les lignes
+      let quotes=0; for(let i=0;i<l.length;i++) if(l.charCodeAt(i)===34) quotes++;
+      while(quotes%2===1&&p<n){
+        let q2=text.indexOf('\n',p); if(q2<0) q2=n;
+        let more=text.slice(p,q2); p=q2+1; if(more.charCodeAt(more.length-1)===13) more=more.slice(0,-1);
+        l+='\n'+more; for(let i=0;i<more.length;i++) if(more.charCodeAt(i)===34) quotes++;
+      }
+    }
+    fn(splitLine(l),idx);
   }
-  return rows;
+  return idx;
 }
+// Petite table -> tableau d'objets (fichiers de taille raisonnable uniquement)
+function table(text){ const rows=[]; let H=null; scan(text,(v,idx)=>{ if(!H) H=Object.keys(idx).map(k=>[k,idx[k]]); const o={}; for(const [k,i] of H) o[k]=v[i]===undefined?'':v[i]; rows.push(o); }); return rows; }
 function parseTime(t){
   if(!t) return -1; const p=t.trim().split(':'); if(p.length<2) return -1;
-  return (+p[0])*3600+(+p[1])*60+(+(p[2]||0));
+  const s=(+p[0])*3600+(+p[1])*60+(+(p[2]||0)); return isNaN(s)?-1:s;
 }
 
-// ---------- ZIP minimal (central directory + deflate-raw natif) ----------
+// ---------- Décompression : natif si possible, sinon inflate en JS ----------
+const LBASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+const LEXT=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+const DBASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+const DEXT=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+const CLORD=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+function huff(lengths,n){
+  const count=new Uint16Array(16), symbol=new Uint16Array(n), offs=new Uint16Array(16);
+  for(let i=0;i<n;i++) count[lengths[i]]++;
+  for(let l=1;l<15;l++) offs[l+1]=offs[l]+count[l];
+  for(let i=0;i<n;i++) if(lengths[i]) symbol[offs[lengths[i]]++]=i;
+  return {count,symbol};
+}
+let FIXED=null;
+function inflateRaw(src,usize){
+  const out=new Uint8Array(usize); let pos=0,o=0,bb=0,bc=0;
+  function bits(n){
+    let v=bb; while(bc<n){ if(pos>=src.length) throw new Error('ZIP tronqué'); v|=src[pos++]<<bc; bc+=8; }
+    bb=v>>>n; bc-=n; return v&((1<<n)-1);
+  }
+  function dec(h){
+    let code=0,first=0,index=0;
+    for(let len=1;len<=15;len++){
+      code|=bits(1); const c=h.count[len];
+      if(code-c<first) return h.symbol[index+(code-first)];
+      index+=c; first=(first+c)<<1; code<<=1;
+    }
+    throw new Error('Code ZIP invalide');
+  }
+  function codes(lc,dc){
+    for(;;){
+      let s=dec(lc);
+      if(s<256){ if(o>=usize) throw new Error('ZIP trop long'); out[o++]=s; }
+      else if(s===256) return;
+      else {
+        s-=257; if(s>=29) throw new Error('Code ZIP invalide');
+        const len=LBASE[s]+bits(LEXT[s]); const ds=dec(dc); if(ds>=30) throw new Error('Code ZIP invalide');
+        const dist=DBASE[ds]+bits(DEXT[ds]); if(dist>o||o+len>usize) throw new Error('ZIP corrompu');
+        for(let i=0;i<len;i++){ out[o]=out[o-dist]; o++; }
+      }
+    }
+  }
+  let last;
+  do{
+    last=bits(1); const type=bits(2);
+    if(type===0){
+      bb=0; bc=0; const len=src[pos]|(src[pos+1]<<8); pos+=4;
+      if(o+len>usize||pos+len>src.length) throw new Error('ZIP corrompu');
+      out.set(src.subarray(pos,pos+len),o); pos+=len; o+=len;
+    } else if(type===1){
+      if(!FIXED){
+        const l=new Uint8Array(288); for(let i=0;i<288;i++) l[i]=i<144?8:i<256?9:i<280?7:8;
+        const d=new Uint8Array(30).fill(5); FIXED={lc:huff(l,288),dc:huff(d,30)};
+      }
+      codes(FIXED.lc,FIXED.dc);
+    } else if(type===2){
+      const nlen=bits(5)+257, ndist=bits(5)+1, ncode=bits(4)+4;
+      const lengths=new Uint8Array(320);
+      for(let i=0;i<ncode;i++) lengths[CLORD[i]]=bits(3);
+      const clh=huff(lengths.subarray(0,19),19);
+      const ll=new Uint8Array(nlen+ndist); let i=0;
+      while(i<nlen+ndist){
+        const s=dec(clh);
+        if(s<16) ll[i++]=s;
+        else {
+          let prev=0,rep;
+          if(s===16){ if(i===0) throw new Error('ZIP corrompu'); prev=ll[i-1]; rep=3+bits(2); }
+          else if(s===17) rep=3+bits(3); else rep=11+bits(7);
+          if(i+rep>nlen+ndist) throw new Error('ZIP corrompu');
+          while(rep--) ll[i++]=prev;
+        }
+      }
+      codes(huff(ll.subarray(0,nlen),nlen),huff(ll.subarray(nlen),ndist));
+    } else throw new Error('ZIP corrompu');
+  } while(!last);
+  return out;
+}
+async function inflate(data,usize){
+  if(typeof DecompressionStream!=='undefined'){
+    try{
+      const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(ds).arrayBuffer());
+    }catch(e){ /* repli JS */ }
+  }
+  return inflateRaw(data,usize);
+}
 async function unzip(buf, wanted){
   const dv=new DataView(buf), u8=new Uint8Array(buf);
   let e=buf.byteLength-22;
@@ -51,10 +151,10 @@ async function unzip(buf, wanted){
   const entries={};
   for(let i=0;i<n;i++){
     if(dv.getUint32(p,true)!==0x02014b50) break;
-    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true);
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), usize=dv.getUint32(p+24,true);
     const nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true), lho=dv.getUint32(p+42,true);
     const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nlen));
-    entries[name.split('/').pop()]={method,csize,lho};
+    if(!/\/$/.test(name)) entries[name.split('/').pop()]={method,csize,usize,lho};
     p+=46+nlen+elen+clen;
   }
   const out={};
@@ -65,10 +165,8 @@ async function unzip(buf, wanted){
     const data=u8.subarray(start,start+en.csize);
     let raw;
     if(en.method===0) raw=data;
-    else if(en.method===8){
-      const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      raw=new Uint8Array(await new Response(ds).arrayBuffer());
-    } else throw new Error('Compression ZIP non gérée');
+    else if(en.method===8) raw=await inflate(data,en.usize);
+    else throw new Error('Compression ZIP non gérée');
     out[w]=new TextDecoder('utf-8').decode(raw);
   }
   return out;
@@ -81,22 +179,24 @@ function distM(la1,lo1,la2,lo2){
 const walkSec = d => Math.round(d*DETOUR/WALK_SPEED);
 
 // ---------- Chargement du flux ----------
+// Les horaires de tous les voyages sont stockés à plat (CSR) : feed.ST/AR/DP/FL, trip.o = décalage, trip.n = nombre d'arrêts.
 async function loadFeed(buf){
   const f=await unzip(buf,['stops.txt','routes.txt','trips.txt','stop_times.txt','calendar.txt','calendar_dates.txt','shapes.txt']);
-  if(!f['stops.txt']||!f['trips.txt']||!f['stop_times.txt']) throw new Error('GTFS incomplet (stops/trips/stop_times manquants)');
+  if(!f['stops.txt']||!f['trips.txt']||!f['stop_times.txt']) throw new Error('GTFS incomplet (stops / trips / stop_times manquants)');
   const feed={};
   feed.stops=[]; const sIdx=new Map();
   for(const r of table(f['stops.txt'])){
     const lat=parseFloat(r.stop_lat), lon=parseFloat(r.stop_lon);
     if(isNaN(lat)||isNaN(lon)) continue;
-    if(r.location_type && r.location_type!=='0') continue; // ignore stations parentes
+    if(r.location_type && r.location_type!=='0') continue; // ignore les stations parentes
     sIdx.set(r.stop_id,feed.stops.length);
-    feed.stops.push({id:r.stop_id,name:r.stop_name,lat,lon});
+    feed.stops.push({id:r.stop_id,name:r.stop_name||r.stop_id,lat,lon});
   }
   feed.routes=new Map();
   for(const r of table(f['routes.txt'])){
     const short=(r.route_short_name||'').trim()||(r.route_long_name||'').trim().split(/\s+/)[0]||r.route_id;
-    feed.routes.set(r.route_id,{id:r.route_id,short,long:r.route_long_name||'',color:r.route_color?('#'+r.route_color.replace('#','')):null,text:r.route_text_color?('#'+r.route_text_color.replace('#','')):null});
+    const col=v=>/^#?[0-9a-f]{6}$/i.test((v||'').trim())?'#'+v.trim().replace('#',''):null;
+    feed.routes.set(r.route_id,{id:r.route_id,short,long:r.route_long_name||'',color:col(r.route_color),text:col(r.route_text_color)});
   }
   feed.trips=[]; const tIdx=new Map();
   const skipRoutes=new Set();   // transport à la demande : sur réservation, pas dans le calcul d'itinéraire
@@ -104,35 +204,40 @@ async function loadFeed(buf){
   for(const r of table(f['trips.txt'])){
     if(skipRoutes.has(r.route_id)) continue;
     tIdx.set(r.trip_id,feed.trips.length);
-    feed.trips.push({id:r.trip_id,route:r.route_id,service:r.service_id,headsign:r.trip_headsign||'',shape:r.shape_id||'',dir:(r.direction_id||''),st:null});
+    feed.trips.push({id:r.trip_id,route:r.route_id,service:r.service_id,headsign:r.trip_headsign||'',shape:r.shape_id||'',dir:(r.direction_id||''),o:0,n:0});
   }
-  // stop_times -> par trip
-  const tmp=new Map();
-  for(const r of table(f['stop_times.txt'])){
-    const ti=tIdx.get(r.trip_id); const si=sIdx.get(r.stop_id);
-    if(ti===undefined||si===undefined) continue;
-    let a=tmp.get(ti); if(!a){a=[];tmp.set(ti,a);}
-    a.push([+r.stop_sequence,si,parseTime(r.arrival_time),parseTime(r.departure_time),+(r.pickup_type||0),+(r.drop_off_type||0)]);
-  }
-  for(const [ti,a] of tmp){
-    a.sort((x,y)=>x[0]-y[0]);
-    const n=a.length, arr=new Int32Array(n), dep=new Int32Array(n), stops=new Int32Array(n), pu=new Uint8Array(n), doff=new Uint8Array(n);
+  // stop_times -> à plat par voyage (6 entiers par arrêt)
+  const tmp=new Array(feed.trips.length);
+  scan(f['stop_times.txt'],(v,c)=>{
+    const ti=tIdx.get(v[c.trip_id]); if(ti===undefined) return;
+    const si=sIdx.get(v[c.stop_id]); if(si===undefined) return;
+    let a=tmp[ti]; if(!a) a=tmp[ti]=[];
+    a.push(+v[c.stop_sequence],si,parseTime(v[c.arrival_time]),parseTime(v[c.departure_time]),+(v[c.pickup_type]||0),+(v[c.drop_off_type]||0));
+  });
+  let total=0; for(const a of tmp) if(a) total+=a.length/6;
+  const ST=new Int32Array(total), AR=new Int32Array(total), DP=new Int32Array(total), FL=new Uint8Array(total);
+  let off=0;
+  for(let ti=0;ti<tmp.length;ti++){
+    const a=tmp[ti]; if(!a) continue; const n=a.length/6;
+    let ord=null; for(let k=1;k<n;k++) if(a[k*6]<a[(k-1)*6]){ ord=Array.from({length:n},(_,i)=>i).sort((x,y)=>a[x*6]-a[y*6]); break; }
     for(let k=0;k<n;k++){
-      let ar=a[k][2], de=a[k][3]; if(ar<0) ar=de; if(de<0) de=ar;
-      arr[k]=ar; dep[k]=de; stops[k]=a[k][1]; pu[k]=a[k][4]; doff[k]=a[k][5];
+      const b=(ord?ord[k]:k)*6; let ar=a[b+2], de=a[b+3]; if(ar<0) ar=de; if(de<0) de=ar;
+      ST[off+k]=a[b+1]; AR[off+k]=ar; DP[off+k]=de; FL[off+k]=(a[b+4]===1?1:0)|(a[b+5]===1?2:0);   // bit0 : pas de montée, bit1 : pas de descente
     }
-    // interpolation des horaires manquants
-    for(let k=0;k<n;k++) if(arr[k]<0){
-      let p=k-1; while(p>=0&&arr[p]<0) p--; let q=k+1; while(q<n&&arr[q]<0) q++;
-      if(p>=0&&q<n){ const v=dep[p]+Math.round((arr[q]-dep[p])*(k-p)/(q-p)); arr[k]=dep[k]=v; }
+    for(let k=0;k<n;k++) if(AR[off+k]<0){     // interpolation des horaires manquants
+      let p=k-1; while(p>=0&&AR[off+p]<0) p--; let q=k+1; while(q<n&&AR[off+q]<0) q++;
+      if(p>=0&&q<n){ const v=DP[off+p]+Math.round((AR[off+q]-DP[off+p])*(k-p)/(q-p)); AR[off+k]=DP[off+k]=v; }
     }
-    const tr=feed.trips[ti]; tr.n=n; tr.arr=arr; tr.dep=dep; tr.stops=stops; tr.pu=pu; tr.doff=doff;
-    if(!tr.headsign && n) tr.headsign=feed.stops[stops[n-1]].name;
+    const tr=feed.trips[ti]; tr.o=off; tr.n=n; off+=n;
+    if(!tr.headsign) tr.headsign=feed.stops[ST[tr.o+n-1]].name;
   }
-  feed.tripsByService=new Map();
-  feed.trips.forEach((t,i)=>{ if(!t.n||t.n<2) return; let l=feed.tripsByService.get(t.service); if(!l){l=[];feed.tripsByService.set(t.service,l);} l.push(i); });
-  feed.tripsByRoute=new Map();
-  feed.trips.forEach((t,i)=>{ if(!t.n||t.n<2) return; let l=feed.tripsByRoute.get(t.route); if(!l){l=[];feed.tripsByRoute.set(t.route,l);} l.push(i); });
+  feed.ST=ST; feed.AR=AR; feed.DP=DP; feed.FL=FL;
+  feed.tripsByService=new Map(); feed.tripsByRoute=new Map();
+  feed.trips.forEach((t,i)=>{
+    if(t.n<2) return;
+    let l=feed.tripsByService.get(t.service); if(!l){l=[];feed.tripsByService.set(t.service,l);} l.push(i);
+    l=feed.tripsByRoute.get(t.route); if(!l){l=[];feed.tripsByRoute.set(t.route,l);} l.push(i);
+  });
   feed._shapesTxt=f['shapes.txt']||'';
   feed.calendar=table(f['calendar.txt']);
   feed.calDates=new Map();
@@ -154,6 +259,7 @@ async function loadFeed(buf){
   const g=new Map();
   feed.stops.forEach((s,i)=>{ const k=norm(s.name); let o=g.get(k); if(!o){o={name:s.name,ids:[],lat:0,lon:0,key:k};g.set(k,o);} o.ids.push(i); o.lat+=s.lat; o.lon+=s.lon; });
   feed.groups=[...g.values()].map(o=>({...o,lat:o.lat/o.ids.length,lon:o.lon/o.ids.length}));
+  feed._days=[];
   return feed;
 }
 
@@ -168,10 +274,11 @@ function activeServices(feed,ymd){
   return set;
 }
 
-// ---------- Connexions du jour (J-1, J, J+1) ----------
+// ---------- Connexions du jour (J-1, J, J+1), triées par départ ----------
 function buildDay(feed,ymd){
-  if(feed._day&&feed._day.ymd===ymd) return feed._day;
+  const hit=feed._days.find(d=>d.ymd===ymd); if(hit) return hit;
   const F=[],T=[],D=[],A=[],I=[],S=[],instTrip=[],instShift=[];
+  const {ST,AR,DP,FL}=feed;
   for(const s of [-1,0,1]){
     const act=activeServices(feed,addDays(ymd,s)); const sh=s*DAY;
     for(const sv of act){
@@ -179,20 +286,26 @@ function buildDay(feed,ymd){
       for(const ti of list){
         const tr=feed.trips[ti]; let inst=-1;
         for(let k=0;k<tr.n-1;k++){
-          if(tr.pu[k]===1||tr.doff[k+1]===1) continue;
-          const dp=tr.dep[k]+sh, ar=tr.arr[k+1]+sh;
-          if(dp<-1800||dp>DAY+8*3600) continue;
+          const a=tr.o+k;
+          if((FL[a]&1)||(FL[a+1]&2)) continue;
+          const dp=DP[a]+sh, ar=AR[a+1]+sh;
+          if(dp<DAY_MIN||dp>DAY_MAX) continue;
           if(inst<0){ inst=instTrip.length; instTrip.push(ti); instShift.push(sh); }
-          F.push(tr.stops[k]); T.push(tr.stops[k+1]); D.push(dp); A.push(ar); I.push(inst); S.push(k);
+          F.push(ST[a]); T.push(ST[a+1]); D.push(dp); A.push(ar); I.push(inst); S.push(k);
         }
       }
     }
   }
-  const n=F.length, ord=new Int32Array(n); for(let i=0;i<n;i++) ord[i]=i;
-  ord.sort((a,b)=>D[a]-D[b]||A[a]-A[b]);
+  const n=F.length, ord=new Int32Array(n);
+  // tri par comptage sur l'heure de départ (beaucoup plus rapide qu'un tri par comparaison)
+  const cnt=new Int32Array(DAY_MAX-DAY_MIN+2);
+  for(let i=0;i<n;i++) cnt[D[i]-DAY_MIN+1]++;
+  for(let i=1;i<cnt.length;i++) cnt[i]+=cnt[i-1];
+  for(let i=0;i<n;i++) ord[cnt[D[i]-DAY_MIN]++]=i;
   const day={ymd,n,from:new Int32Array(n),to:new Int32Array(n),dep:new Int32Array(n),arr:new Int32Array(n),inst:new Int32Array(n),seq:new Int32Array(n),instTrip,instShift};
   for(let i=0;i<n;i++){ const o=ord[i]; day.from[i]=F[o]; day.to[i]=T[o]; day.dep[i]=D[o]; day.arr[i]=A[o]; day.inst[i]=I[o]; day.seq[i]=S[o]; }
-  feed._day=day; return day;
+  feed._days.unshift(day); if(feed._days.length>3) feed._days.pop();
+  return day;
 }
 
 function nearStops(feed,lat,lon,radius){
@@ -203,15 +316,19 @@ function nearStops(feed,lat,lon,radius){
   }
   return out;
 }
+// point = {lat,lon} (adresse : marche jusqu'aux arrêts proches) ou {stopIdxs:[…]} (arrêt choisi : aucune marche)
+function endpoints(feed,p){
+  const ids=p.stopIdxs||(p.stopIdx!==undefined?[p.stopIdx]:null);
+  return ids?ids.map(s=>({s,d:0,sec:0})):nearStops(feed,p.lat,p.lon,ACCESS_RADIUS);
+}
 
 // ---------- Connection Scan Algorithm ----------
 function plan(feed,day,o,d,startT,maxRides){
   const nS=feed.stops.length;
-  const acc=o.stopIdx!==undefined?[{s:o.stopIdx,d:0,sec:0}]:nearStops(feed,o.lat,o.lon,ACCESS_RADIUS);
-  const egr=new Int32Array(nS).fill(-1);
-  const eg=d.stopIdx!==undefined?[{s:d.stopIdx,d:0,sec:0}]:nearStops(feed,d.lat,d.lon,ACCESS_RADIUS);
-  for(const e of eg) egr[e.s]=e.sec;
+  const acc=endpoints(feed,o), eg=endpoints(feed,d);
   if(!acc.length||!eg.length) return null;
+  const egr=new Int32Array(nS).fill(-1);
+  for(const e of eg) egr[e.s]=e.sec;
   const arrT=new Float64Array(nS).fill(Infinity), labels=new Array(nS);
   let bestFinal=Infinity, bestLab=null, bestEg=0;
   function setLabel(s,lab){
@@ -251,15 +368,18 @@ function plan(feed,day,o,d,startT,maxRides){
 
 function build(feed,day,fin,egSec,d,arrive){
   const legs=[];
-  let egD=0;
-  const lastStop=feed.stops[fin.stop];
-  if(egSec>0){ egD=d.stopIdx!==undefined?0:distM(lastStop.lat,lastStop.lon,d.lat,d.lon); legs.unshift({type:'walk',kind:'egress',sec:egSec,dist:Math.round(egD),to:null,from:fin.stop}); }
+  if(egSec>0){
+    const last=feed.stops[fin.stop];
+    legs.unshift({type:'walk',kind:'egress',sec:egSec,dist:Math.round(distM(last.lat,last.lon,d.lat,d.lon)),from:fin.stop});
+  }
   let lab=fin;
   while(lab){
     if(lab.kind==='ride'){
-      const b=lab.boardConn,e=lab.exitConn,inst=day.inst[b],tr=feed.trips[day.instTrip[inst]];
-      const stopsPassed=[]; for(let k=day.seq[b];k<=day.seq[e]+1;k++) stopsPassed.push(tr.stops[k]);
-      legs.unshift({type:'ride',route:feed.routes.get(tr.route)||{short:'?',color:null},headsign:tr.headsign,from:day.from[b],to:lab.stop,dep:day.dep[b],arr:lab.t,stops:stopsPassed,boardConn:b});
+      const b=lab.boardConn,e=lab.exitConn,inst=day.inst[b],tr=feed.trips[day.instTrip[inst]],sh=day.instShift[inst];
+      const stops=[],times=[];
+      for(let k=day.seq[b];k<=day.seq[e]+1;k++){ stops.push(feed.ST[tr.o+k]); times.push(feed.AR[tr.o+k]+sh); }
+      times[0]=day.dep[b];
+      legs.unshift({type:'ride',route:feed.routes.get(tr.route)||{short:'?',color:null,text:null},headsign:tr.headsign,from:day.from[b],to:lab.stop,dep:day.dep[b],arr:lab.t,stops,times,boardConn:b});
       lab=lab.prev;
     } else if(lab.kind==='walk'){
       legs.unshift({type:'walk',kind:'transfer',sec:lab.walkSec,from:lab.prev.stop,to:lab.stop,dist:Math.round(lab.walkSec*WALK_SPEED/DETOUR)});
@@ -274,20 +394,43 @@ function build(feed,day,fin,egSec,d,arrive){
   return {legs,rides:rides.length,leave:rides[0].dep-firstAcc,arrive,depFirst:rides[0].dep};
 }
 
+function prune(out){
+  // élagage : correspondances inutiles et solutions dominées
+  let res=out.filter(B=>!(B.rides>=2&&out.some(A=>A.rides<B.rides&&A.leave>=B.leave-300&&A.arrive<=B.arrive+300)));
+  res=res.filter(B=>!res.some(A=>A!==B&&A.leave>=B.leave&&A.arrive<=B.arrive&&A.rides<=B.rides&&(A.leave>B.leave||A.arrive<B.arrive||A.rides<B.rides)));
+  res.sort((a,b)=>a.leave-b.leave||a.arrive-b.arrive);
+  return res;
+}
+const keyOf=j=>j.legs.filter(l=>l.type==='ride').map(l=>l.boardConn).join('-');
+
+// « Partir à » : trajets successifs à partir de startSec
 function search(feed,ymd,o,d,startSec,iter){
   const day=buildDay(feed,ymd);
   const out=[],seen=new Set(); let t=startSec;
   for(let i=0;i<(iter||4);i++){
     const cands=[plan(feed,day,o,d,t,1),plan(feed,day,o,d,t,9)].filter(Boolean);
     if(!cands.length) break;
-    for(const j of cands){ const k=j.legs.filter(l=>l.type==='ride').map(l=>l.boardConn).join('-'); if(!seen.has(k)){seen.add(k);out.push(j);} }
+    for(const j of cands){ const k=keyOf(j); if(!seen.has(k)){seen.add(k);out.push(j);} }
     const nt=Math.max(...cands.map(j=>j.leave))+60; t=Math.max(t+60,nt);
   }
-  // élagage : correspondances inutiles et solutions dominées
-  let res=out.filter(B=>!(B.rides>=2&&out.some(A=>A.rides<B.rides&&A.leave>=B.leave-300&&A.arrive<=B.arrive+300)));
-  res=res.filter(B=>!res.some(A=>A!==B&&A.leave>=B.leave&&A.arrive<=B.arrive&&A.rides<=B.rides&&(A.leave>B.leave||A.arrive<B.arrive||A.rides<B.rides)));
-  res.sort((a,b)=>a.leave-b.leave||a.arrive-b.arrive);
-  return res;
+  return prune(out);
+}
+
+// « Arriver avant » : dernier départ qui arrive à temps (recherche dichotomique), puis les départs voisins
+function searchArrive(feed,ymd,o,d,target){
+  const day=buildDay(feed,ymd);
+  let lo=Math.max(0,target-4*3600), hi=target, best=null;
+  const first=plan(feed,day,o,d,lo,9);
+  if(!first||first.arrive>target) return [];
+  best=first;
+  while(hi-lo>30){
+    const mid=(lo+hi)>>1, j=plan(feed,day,o,d,mid,9);
+    if(j&&j.arrive<=target){ best=j; lo=Math.max(mid,j.leave); } else hi=mid;
+  }
+  const start=Math.max(0,best.leave-40*60);
+  const out=search(feed,ymd,o,d,start,10).filter(j=>j.arrive<=target);
+  if(!out.some(j=>keyOf(j)===keyOf(best))){ out.push(best); out.sort((a,b)=>a.leave-b.leave||a.arrive-b.arrive); }
+  return out.slice(-3);
 }
 
 function departures(feed,ymd,stopIdxs,fromSec,limit){
@@ -296,7 +439,7 @@ function departures(feed,ymd,stopIdxs,fromSec,limit){
   for(let c=lo;c<day.n&&out.length<limit;c++){
     if(!set.has(day.from[c])) continue;
     const tr=feed.trips[day.instTrip[day.inst[c]]];
-    out.push({stop:day.from[c],dep:day.dep[c],route:feed.routes.get(tr.route)||{short:'?'},headsign:tr.headsign});
+    out.push({stop:day.from[c],dep:day.dep[c],route:feed.routes.get(tr.route)||{short:'?',color:null,text:null},headsign:tr.headsign});
   }
   return out;
 }
@@ -311,7 +454,6 @@ function searchStops(feed,q,limit){
   return res.slice(0,limit||5).map(r=>r.g);
 }
 
-
 // ---------- Lignes : liste, tracé, fiche horaire ----------
 function lines(feed){
   const out=[];
@@ -323,60 +465,81 @@ function lines(feed){
 function shapePts(feed,id){
   if(!id) return null;
   if(!feed._shapes){
-    feed._shapes=new Map(); const txt=feed._shapesTxt||'';
-    if(txt){
-      const ls=txt.split('\n'); const h=splitLine(ls[0].replace(/\r$/,'').replace(/^\uFEFF/,'')).map(x=>x.trim().replace(/^"|"$/g,''));
-      const iI=h.indexOf('shape_id'),iLa=h.indexOf('shape_pt_lat'),iLo=h.indexOf('shape_pt_lon'),iS=h.indexOf('shape_pt_sequence');
-      if(iI>=0&&iLa>=0&&iLo>=0){
-        const tmp=new Map();
-        for(let k=1;k<ls.length;k++){
-          let l=ls[k]; if(!l) continue; if(l.charCodeAt(l.length-1)===13) l=l.slice(0,-1);
-          const v=l.split(','); const sid=v[iI].replace(/^"|"$/g,''); let a=tmp.get(sid); if(!a){a=[];tmp.set(sid,a);}
-          a.push([iS>=0?+v[iS]:a.length,+v[iLo],+v[iLa]]);
-        }
-        for(const [sid,a] of tmp){ a.sort((x,y)=>x[0]-y[0]); feed._shapes.set(sid,a.map(p=>[p[1],p[2]])); }
-      }
-    }
+    const tmp=new Map();
+    scan(feed._shapesTxt,(v,c)=>{
+      if(c.shape_id===undefined||c.shape_pt_lat===undefined) return;
+      const sid=v[c.shape_id]; let a=tmp.get(sid); if(!a){a=[];tmp.set(sid,a);}
+      a.push([c.shape_pt_sequence!==undefined?+v[c.shape_pt_sequence]:a.length,+v[c.shape_pt_lon],+v[c.shape_pt_lat]]);
+    });
+    feed._shapes=new Map();
+    for(const [sid,a] of tmp){ a.sort((x,y)=>x[0]-y[0]); feed._shapes.set(sid,a.map(p=>[p[1],p[2]])); }
+    feed._shapesTxt='';
   }
   return feed._shapes.get(id)||null;
 }
+const tripStops=(feed,tr)=>Array.from(feed.ST.subarray(tr.o,tr.o+tr.n));
 function lineDetail(feed,routeId,ymd){
   const idxs=feed.tripsByRoute.get(routeId)||[]; const active=activeServices(feed,ymd);
   const byDir=new Map();
   for(const ti of idxs){
     const tr=feed.trips[ti]; const key=tr.dir!==''?tr.dir:tr.headsign;
     let d=byDir.get(key); if(!d){ d={key,trips:[],pat:new Map()}; byDir.set(key,d); }
-    d.trips.push(ti); const sig=tr.stops.join(','); let p=d.pat.get(sig); if(!p){ p={n:0,ti}; d.pat.set(sig,p); } p.n++;
+    d.trips.push(ti); const sig=tripStops(feed,tr).join(','); let p=d.pat.get(sig); if(!p){ p={n:0,ti}; d.pat.set(sig,p); } p.n++;
   }
   const dirs=[];
   for(const d of byDir.values()){
     let main=null; for(const p of d.pat.values()) if(!main||p.n>main.n) main=p;
-    const mt=feed.trips[main.ti];
-    const act=d.trips.filter(ti=>active.has(feed.trips[ti].service)).sort((a,b)=>feed.trips[a].dep[0]-feed.trips[b].dep[0]);
+    const mt=feed.trips[main.ti], mStops=tripStops(feed,mt);
+    const act=d.trips.filter(ti=>active.has(feed.trips[ti].service)).sort((a,b)=>feed.DP[feed.trips[a].o]-feed.DP[feed.trips[b].o]);
     // lignes du tableau : arrêts du parcours principal + variantes insérées à leur place
-    const rows=Array.from(mt.stops);
-    const seen=new Map(); for(const ti of act){ const sig=feed.trips[ti].stops.join(','); let p=seen.get(sig); if(!p){ p={n:0,ti}; seen.set(sig,p); } p.n++; }
+    const rows=mStops.slice();
+    const seen=new Map(); for(const ti of act){ const sig=tripStops(feed,feed.trips[ti]).join(','); let p=seen.get(sig); if(!p){ p={n:0,ti}; seen.set(sig,p); } p.n++; }
     for(const p of [...seen.values()].sort((a,b)=>b.n-a.n)){
       const tr=feed.trips[p.ti]; let last=-1;
-      for(let k=0;k<tr.n;k++){ const at=rows.indexOf(tr.stops[k]); if(at>=0) last=at; else { rows.splice(last+1,0,tr.stops[k]); last++; } }
+      for(let k=0;k<tr.n;k++){ const s=feed.ST[tr.o+k], at=rows.indexOf(s); if(at>=0) last=at; else { rows.splice(last+1,0,s); last++; } }
     }
     const rowIdx=new Map(); rows.forEach((s,i)=>{ if(!rowIdx.has(s)) rowIdx.set(s,i); });
     let cols=act.map(ti=>{
       const tr=feed.trips[ti]; const t=new Array(rows.length).fill(null);
-      for(let k=0;k<tr.n;k++){ const r=rowIdx.get(tr.stops[k]); if(r!==undefined&&t[r]===null) t[r]=(k===tr.n-1?tr.arr[k]:tr.dep[k]); }
+      for(let k=0;k<tr.n;k++){ const r=rowIdx.get(feed.ST[tr.o+k]); if(r!==undefined&&t[r]===null) t[r]=(k===tr.n-1?feed.AR[tr.o+k]:feed.DP[tr.o+k]); }
       return {ti,t};
     });
     const keep=rows.map((_,i)=>cols.some(c=>c.t[i]!==null));
     const rowsK=rows.filter((_,i)=>keep[i]);
-    cols=cols.map(c=>({ti:c.ti,t:c.t.filter((_,i)=>keep[i])}));
+    cols=cols.map(c=>({t:c.t.filter((_,i)=>keep[i])}));
     const shape=shapePts(feed,mt.shape);
-    const mapStops=[...new Set(d.trips.flatMap(ti=>Array.from(feed.trips[ti].stops)))];
-    dirs.push({key:d.key,label:mt.headsign,from:feed.stops[mt.stops[0]].name,to:feed.stops[mt.stops[mt.n-1]].name,rows:rowsK,cols,shape,
-      mainLine:Array.from(mt.stops).map(s=>[feed.stops[s].lon,feed.stops[s].lat]),mapStops,nTrips:d.trips.length});
+    const mapStops=[...new Set(d.trips.flatMap(ti=>tripStops(feed,feed.trips[ti])))];
+    dirs.push({key:d.key,label:mt.headsign,from:feed.stops[mStops[0]].name,to:feed.stops[mStops[mStops.length-1]].name,rows:rowsK,cols,shape,
+      mainLine:mStops.map(s=>[feed.stops[s].lon,feed.stops[s].lat]),mapStops,nTrips:d.trips.length});
   }
   dirs.sort((a,b)=>String(a.key).localeCompare(String(b.key)));
   return {dirs};
 }
 
-root.Engine={lines,lineDetail,shapePts,loadFeed,buildDay,plan,search,departures,searchStops,distM,walkSec,norm,ACCESS_RADIUS};
+function summary(feed){
+  return {
+    stops:feed.stops.map(s=>({name:s.name,lat:s.lat,lon:s.lon})),
+    groups:feed.groups.map(g=>({name:g.name,key:g.key,ids:g.ids,lat:g.lat,lon:g.lon})),
+    lines:lines(feed), validFrom:feed.validFrom, validTo:feed.validTo, nTrips:feed.trips.length
+  };
+}
+
+// Service à appeler par messages (Worker) ou directement (repli) : garde le flux chargé en mémoire.
+function makeService(){
+  let feed=null;
+  const ops={
+    async load(buf){ feed=await loadFeed(buf); return summary(feed); },
+    search:(ymd,o,d,startSec,iter)=>search(feed,ymd,o,d,startSec,iter),
+    searchArrive:(ymd,o,d,target)=>searchArrive(feed,ymd,o,d,target),
+    departures:(ymd,ids,fromSec,limit)=>departures(feed,ymd,ids,fromSec,limit),
+    lineDetail:(routeId,ymd)=>lineDetail(feed,routeId,ymd)
+  };
+  return { call(op,args){
+    if(!ops[op]) throw new Error('Opération inconnue : '+op);
+    if(op!=='load'&&!feed) throw new Error('Horaires non chargés');
+    return ops[op](...(args||[]));
+  } };
+}
+
+root.Engine={loadFeed,summary,makeService,buildDay,plan,search,searchArrive,departures,searchStops,lines,lineDetail,shapePts,distM,walkSec,norm,inflateRaw,unzip,parseTime,table,scan,ACCESS_RADIUS,WALK_SPEED,DETOUR};
 })(typeof window!=='undefined'?window:globalThis);

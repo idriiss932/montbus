@@ -1,0 +1,210 @@
+// Test de bout en bout dans Chromium (Playwright) : node tests/e2e.mjs [dossier-captures]
+// Le réseau est simulé : horaires = flux de test, géocodeurs = réponses fixes, tuiles = style vide. Aucune dépendance externe.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { smallFeed } from './fixture.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SHOTS = process.argv[2] || null; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const AXE = process.env.AXE_PATH || null;           // chemin de axe.min.js (facultatif)
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
+
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('404'); }
+  res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); fs.createReadStream(f).pipe(res);
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const BASE = 'http://127.0.0.1:' + server.address().port + '/';
+
+const ZIP = smallFeed(); let zipHits = 0, apiHits = 0, geoFail = false, lastModified = '2026-12-01T10:00:00';
+const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
+const feat = (name, lon, lat, extra = {}) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { name, label: name + ' 82000 Montauban', postcode: '82000', city: 'Montauban', ...extra } });
+async function mockNetwork(context) {
+  await context.route(/data\.gouv\.fr\/api\/1\/datasets\/[^/]+\/$/, r => { apiHits++; json(r, { resources: [{ format: 'GTFS', title: 'GTFS TGM', url: 'https://static.data.gouv.fr/gtfs.zip', latest: 'https://www.data.gouv.fr/fr/datasets/r/abc', last_modified: lastModified, checksum: { value: 'x' } }, { format: 'GTFS-RT', title: 'Temps réel', url: 'https://example.org/rt.pb', last_modified: '2026-12-02T00:00:00' }] }); });
+  await context.route(/(data\.gouv\.fr\/(fr|api\/1)\/datasets\/r\/|static\.data\.gouv\.fr\/gtfs\.zip)/, r => { zipHits++; r.fulfill({ status: 200, contentType: 'application/zip', body: ZIP, headers: { 'access-control-allow-origin': '*' } }); });
+  await context.route(/data\.geopf\.fr\/geocodage\/search/, r => { const q = new URL(r.request().url()).searchParams.get('q') || ''; return geoFail ? json(r, {}, 503) : json(r, { features: /zzzz/.test(q) ? [] : [feat('12 Rue de la République', 1.3541, 44.0178), feat('Rue Léon Cladel', 1.3575, 44.0200)] }); });
+  await context.route(/api-adresse\.data\.gouv\.fr\/search/, r => json(r, { features: [feat('3 Boulevard Midi-Pyrénées', 1.351, 44.016)] }));
+  await context.route(/photon\.komoot\.io/, r => /zzzz/.test(r.request().url()) ? json(r, { features: [] }) : json(r, { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [1.3555, 44.0185] }, properties: { name: 'Musée Ingres Bourdelle', osm_key: 'tourism', city: 'Montauban', street: 'Rue de la République', housenumber: '19' } }] }));
+  await context.route(/tiles\.openfreemap\.org\/styles\//, r => json(r, { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e4dc' } }] }));
+}
+
+let failures = 0; const notes = [];
+const ok = (cond, msg) => { if (!cond) { failures++; console.log('  ✗ ' + msg); } else console.log('  ✓ ' + msg); };
+const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };   // attend la fin des animations d'entrée
+const browser = await chromium.launch();
+const logs = [];
+function watch(page, tag) { page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${tag}] ${m.type()}: ${m.text()}`); }); page.on('pageerror', e => logs.push(`[${tag}] PAGEERROR: ${e.message}`)); }
+async function axeRun(page, label) {
+  if (!AXE) return;
+  await page.waitForTimeout(1200);      // laisse finir les animations d'entrée (sinon faux positifs de contraste)
+  await page.addScriptTag({ path: AXE });
+  const r = await page.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] })).violations.map(v => ({ id: v.id, impact: v.impact, n: v.nodes.length, help: v.help, ex: v.nodes.slice(0, 2).map(n => n.target.join(' ')) })));
+  console.log(`  axe[${label}] : ${r.length} violation(s)`); r.forEach(v => console.log(`     - ${v.id} (${v.impact}) ×${v.n} ${v.help} → ${v.ex.join(' | ')}`)); notes.push(...r.map(v => `${label}: ${v.id}`));
+}
+
+// ======================= 1. mobile, clair =======================
+console.log('\n▶ Chargement et itinéraire (mobile, thème clair)');
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: 'light', permissions: ['geolocation'], geolocation: { latitude: 44.0178, longitude: 1.3320 } });
+await mockNetwork(ctx);
+const page = await ctx.newPage(); watch(page, 'mobile');
+const t0 = Date.now(); await page.goto(BASE, { waitUntil: 'load' });
+await page.waitForSelector('#go:not([disabled])', { timeout: 15000 });
+console.log('  temps jusqu\'à « Rechercher » actif : ' + (Date.now() - t0) + ' ms (réseau simulé)');
+ok(await page.textContent('#gotxt') === 'Rechercher', 'bouton prêt');
+ok((await page.textContent('#dataline')).includes('arrêts'), 'état des horaires affiché : ' + (await page.textContent('#dataline')).trim());
+ok(await page.evaluate(() => window.__mb.Eng.isWorker), 'calculs dans un Web Worker');
+ok(zipHits === 1, 'horaires téléchargés une seule fois (' + zipHits + ')');
+await shot(page, '01-accueil-clair');
+await axeRun(page, 'accueil');
+
+// saisie départ : arrêt + adresses
+await page.fill('#from', 'saint');
+await page.waitForSelector('#sug-from li.it');
+let sugs = await page.$$eval('#sug-from li.it .lb b', els => els.map(e => e.textContent));
+ok(sugs.some(s => s.includes('Saint-Étienne')), 'suggestion d\'arrêt « Saint-Étienne » : ' + sugs.join(' | '));
+await page.waitForTimeout(500); sugs = await page.$$eval('#sug-from li.it .lb b', els => els.map(e => e.textContent));
+ok(sugs.some(s => /République|Cladel/.test(s)), 'suggestions d\'adresses (Géoplateforme) : ' + sugs.join(' | '));
+ok(await page.getAttribute('#from', 'aria-expanded') === 'true', 'combobox ouvert (ARIA)');
+await shot(page, '02-suggestions');
+ok(await page.$eval('#sug-from li.it.on b', e => e.textContent) === 'Saint-Étienne', 'premier résultat présélectionné');
+await page.keyboard.press('Enter');
+ok((await page.inputValue('#from')) === 'Saint-Étienne', 'départ choisi au clavier (Entrée) : ' + await page.inputValue('#from'));
+await page.fill('#to', 'piscine'); await page.waitForSelector('#sug-to li.it'); await page.click('#sug-to li.it');
+ok(await page.inputValue('#to') === 'Piscine', 'arrivée choisie à la souris');
+
+// quand : fenêtre
+await page.click('#whenbtn'); await page.waitForSelector('.sheet.open');
+ok(await page.evaluate(() => document.querySelector('main').inert), 'fond inerte pendant la fenêtre (focus piégé)');
+await page.click('.sheet .days .day:nth-child(2)');         // demain
+await page.click('.sheet [data-q="07:30"]'); await page.waitForTimeout(700);
+await shot(page, '03-quand');
+const lbl = await page.textContent('#whenlabel'); ok(/Demain/.test(lbl) && /07:30/.test(lbl), 'libellé « quand » mis à jour : ' + lbl.replace(/\s+/g, ' '));
+await page.keyboard.press('Escape'); await page.waitForSelector('.sheet', { state: 'detached' });
+ok(await page.evaluate(() => !document.querySelector('main').inert && document.activeElement.id === 'whenbtn'), 'fenêtre fermée (Échap), focus rendu au bouton');
+
+await page.click('#go'); await page.waitForSelector('.trip', { timeout: 10000 });
+const cards = await page.$$eval('.trip', els => els.map(e => ({ times: e.querySelector('.times').textContent, dur: e.querySelector('.dur').textContent, bar: e.querySelectorAll('.bar .rd').length })));
+ok(cards.length >= 2, cards.length + ' trajets : ' + cards.map(c => c.times.replace(/\s+/g, '') + ' ' + c.dur).join(' | '));
+ok(cards[0].times.startsWith('07:3') || cards[0].times.startsWith('07:4') || cards[0].times.startsWith('07:2'), 'premier départ cohérent avec 07:30 : ' + cards[0].times);
+ok(cards[0].bar === 2, 'barre du trajet : 2 lignes (A puis B)');
+await page.waitForTimeout(1300); await shot(page, '04-resultats');
+ok(await page.getAttribute('.trip .thead', 'aria-expanded') === 'true', 'premier trajet déplié automatiquement');
+ok((await page.$$('.trip .st.pt')).length >= 4 && (await page.$$('.trip .st.dash')).length >= 1, 'chronologie : arrêts + marche pointillée');
+await axeRun(page, 'résultats');
+await page.click('.trip [data-act=map]'); await page.waitForSelector('.trip .mapbox canvas', { timeout: 10000 }); await page.waitForTimeout(900);
+ok(true, 'carte MapLibre auto-hébergée chargée'); await shot(page, '05-carte');
+await page.click('.trip [data-act=map]'); ok(await page.$eval('.trip .mapbox', e => e.hidden), 'carte masquée au second clic');
+await page.click('[data-act=later]'); await page.waitForTimeout(600);
+ok((await page.$$('.trip')).length > cards.length, '« Départs suivants » ajoute des trajets (' + (await page.$$('.trip')).length + ')');
+
+// inverser
+await page.click('#swap'); ok(await page.inputValue('#from') === 'Piscine' && await page.inputValue('#to') === 'Saint-Étienne', 'inversion départ/arrivée : ' + await page.inputValue('#from') + ' → ' + await page.inputValue('#to'));
+await page.click('#swap');
+
+// arriver avant
+await page.click('#mode [data-m=arrive]'); await page.click('#go'); await page.waitForTimeout(1200);
+const arr = await page.$$eval('.trip .times', els => els.map(e => e.textContent.replace(/\s+/g, '')));
+ok(arr.length >= 1 && arr.every(t => t.split('→')[1] <= '07:30' || t.includes('+')), '« Arriver avant 07:30 » : ' + arr.join(' | '));
+await page.click('#mode [data-m=depart]');
+
+// erreurs utilisateur
+await page.fill('#from', 'zzzzqqqq'); await page.waitForTimeout(700); await page.keyboard.press('Escape'); await page.click('#go'); await page.waitForTimeout(1200);
+ok((await page.textContent('#banner')).includes('Je ne trouve pas') || (await page.$$('.trip')).length === 0, 'départ introuvable : message clair');
+
+// sombre
+await page.click('#theme'); await page.waitForTimeout(400);
+ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'bascule en thème sombre'); await shot(page, '06-sombre');
+await page.click('#theme');
+
+// ======================= 2. lignes =======================
+console.log('\n▶ Lignes & horaires');
+await page.click('#tab-lines'); await page.waitForSelector('.lcard');
+const lines = await page.$$eval('.lcard', els => els.map(e => e.querySelector('.line').textContent));
+ok(JSON.stringify(lines) === JSON.stringify(['A', 'B', 'C', '27']), 'lignes listées sans transport à la demande : ' + lines.join(','));
+const inkC = await page.$eval('.lcard[data-r=C] .line', e => getComputedStyle(e).color);
+ok(inkC === 'rgb(22, 19, 28)', 'ligne jaune : texte sombre pour rester lisible (' + inkC + ')');
+await shot(page, '07-lignes'); await axeRun(page, 'lignes');
+await page.fill('#lfilter', 'bress'); ok((await page.$$('.lcard')).length === 1, 'filtre « bress » -> ligne B');
+await page.fill('#lfilter', '');
+await page.click('.lcard[data-r=A]'); await page.waitForSelector('#tt table');
+ok((await page.$$('#tt tr')).length === 12, 'tableau des horaires : 12 arrêts');
+ok((await page.$$('#ldir button')).length === 2, '2 sens');
+await page.click('#ldir button:nth-child(2)'); await page.waitForTimeout(300);
+ok((await page.$eval('#tt tr:first-child th', e => e.textContent)) === 'Terminus Est', 'changement de sens');
+await page.click('#ldays .day:nth-child(3)'); await page.waitForTimeout(500);
+await shot(page, '08-fiche-ligne'); await axeRun(page, 'fiche ligne');
+await page.click('#lmapbtn'); await page.waitForSelector('#lmap canvas', { timeout: 10000 }); await page.waitForTimeout(800); ok(true, 'tracé de la ligne sur la carte'); await shot(page, '09-trace-ligne');
+await page.click('#lback'); await page.waitForSelector('#lines-home:not([hidden])'); ok(true, 'retour à la liste (historique)');
+
+// ======================= 3. arrêts =======================
+console.log('\n▶ Arrêts & prochains passages');
+await page.click('#tab-stops'); await page.fill('#sfilter', 'gare'); await page.waitForSelector('.srow');
+await shot(page, '10-arrets');
+await page.click('.srow'); await page.waitForSelector('.dep');
+const deps = await page.$$eval('.dep', els => els.length); ok(deps >= 3, deps + ' prochains passages affichés');
+await shot(page, '11-passages'); await axeRun(page, 'passages');
+await page.click('#sfav'); ok(await page.getAttribute('#sfav', 'aria-pressed') === 'true', 'favori ajouté');
+await page.click('#sback'); await page.fill('#sfilter', ''); await page.waitForSelector('.srow');
+ok((await page.textContent('#stoplist')).includes('Gare'), 'favori listé');
+await page.click('#near'); await page.waitForSelector('.srow .dist', { timeout: 6000 }); await page.waitForTimeout(500);
+ok(true, 'autour de moi (géolocalisation simulée)'); await shot(page, '12-autour');
+await page.click('.srow'); await page.waitForSelector('.dep'); await page.click('#sfrom'); await page.waitForSelector('#v-route:not([hidden])');
+ok(await page.evaluate(() => !document.querySelector('#v-route').hidden) && (await page.inputValue('#from')).length > 0, '« Partir d\'ici » remplit l\'itinéraire : ' + await page.inputValue('#from'));
+
+// ======================= 4. hors ligne =======================
+console.log('\n▶ Hors ligne, service worker, mises à jour');
+await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller || true);
+await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return !!r.active; });
+await page.reload(); await page.waitForSelector('#go:not([disabled])');           // 2e visite : SW actif + horaires en cache
+const hits2 = zipHits;
+ok(hits2 === 1, 'rechargement : horaires lus depuis le cache, version identique -> aucun nouveau téléchargement (' + zipHits + ')');
+await ctx.setOffline(true); await page.reload(); await page.waitForSelector('#go:not([disabled])', { timeout: 10000 });
+ok(true, 'application complète hors ligne (coquille + horaires en cache)');
+ok((await page.textContent('#dataline')).includes('Hors ligne'), 'indicateur hors ligne : ' + (await page.textContent('#dataline')).trim());
+await page.fill('#from', 'saint'); await page.waitForTimeout(500); await page.click('#sug-from li.it'); await page.fill('#to', 'piscine'); await page.click('#sug-to li.it'); await page.click('#go'); await page.waitForSelector('.trip', { timeout: 8000 });
+ok(true, 'itinéraire calculé hors ligne');
+await ctx.setOffline(false);
+// nouvelle version des horaires publiée -> mise à jour silencieuse
+lastModified = '2026-12-05T10:00:00'; await page.reload(); await page.waitForSelector('#go:not([disabled])'); await page.waitForTimeout(1500);
+ok(zipHits === 2, 'nouvelle version des horaires détectée et téléchargée (' + zipHits + ')');
+// géocodeur principal en panne -> repli
+geoFail = true; await page.fill('#from', ''); await page.fill('#from', 'rue de la'); await page.waitForTimeout(900);
+sugs = await page.$$eval('#sug-from li.it .lb b', els => els.map(e => e.textContent)); ok(sugs.some(s => /Midi-Pyrénées/.test(s)), 'repli sur l\'ancienne API adresse : ' + sugs.join(' | ')); geoFail = false;
+
+// ======================= 5. première visite : pas de rechargement parasite =======================
+console.log('\n▶ Première visite (pas de rechargement automatique)');
+const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' }); await mockNetwork(ctx2);
+const p2 = await ctx2.newPage(); watch(p2, 'first'); let navs = 0; p2.on('framenavigated', f => { if (f === p2.mainFrame()) navs++; });
+await p2.goto(BASE); await p2.waitForSelector('#go:not([disabled])'); await p2.waitForTimeout(2500);
+ok(navs === 1, 'une seule navigation lors de la 1re visite (' + navs + ')');
+await ctx2.close();
+
+// ======================= 6. bureau + grand écran + sombre =======================
+console.log('\n▶ Bureau, thème sombre automatique');
+const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR', colorScheme: 'dark' }); await mockNetwork(ctx3);
+const p3 = await ctx3.newPage(); watch(p3, 'desktop'); await p3.goto(BASE); await p3.waitForSelector('#go:not([disabled])');
+ok(await p3.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thème sombre suivi depuis le système');
+await shot(p3, '13-bureau-sombre');
+await p3.fill('#from', 'saint'); await p3.click('#sug-from li.it'); await p3.fill('#to', 'piscine'); await p3.click('#sug-to li.it'); await p3.click('#go'); await p3.waitForSelector('.trip'); await p3.waitForTimeout(1200); await shot(p3, '14-bureau-resultats');
+ok(await p3.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'pas de défilement horizontal');
+await ctx3.close();
+
+// petit écran
+const ctx4 = await browser.newContext({ viewport: { width: 320, height: 640 }, locale: 'fr-FR' }); await mockNetwork(ctx4);
+const p4 = await ctx4.newPage(); watch(p4, 'small'); await p4.goto(BASE); await p4.waitForSelector('#go:not([disabled])');
+ok(await p4.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '320 px : pas de défilement horizontal'); await shot(p4, '15-petit-ecran');
+await ctx4.close();
+
+console.log('\n▶ Console du navigateur');
+const real = logs.filter(l => !/Failed to load resource.*(503|404)/.test(l) && !/tiles|favicon|GL Driver Message/.test(l));   // « GL Driver » : bruit du rendu WebGL logiciel de Chromium headless
+real.forEach(l => console.log('  ' + l)); ok(real.length === 0, real.length ? real.length + ' message(s) d\'erreur/avertissement' : 'aucune erreur ni avertissement dans la console');
+await browser.close(); server.close();
+console.log('\n' + (failures ? '✗ ' + failures + ' échec(s)' : '✓ tout est vert'));
+process.exit(failures ? 1 : 0);

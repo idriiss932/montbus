@@ -1,15 +1,51 @@
 #!/usr/bin/env python3
-"""Assemble le site : python3 build.py  -> site prêt à publier à la racine."""
-import hashlib, os, shutil
-here=os.path.dirname(os.path.abspath(__file__)); S=os.path.join(here,'src'); D=here
-tpl=open(os.path.join(S,'template.html'),encoding='utf-8').read()
-eng=open(os.path.join(S,'engine.js'),encoding='utf-8').read()
-html=tpl.replace('%%ENGINE%%','<script id="engine">'+eng+'</script>')
-build=hashlib.sha1(html.encode()).hexdigest()[:10]
-os.makedirs(D,exist_ok=True)
-open(os.path.join(D,'index.html'),'w',encoding='utf-8').write(html)
-sw=open(os.path.join(S,'sw.template.js'),encoding='utf-8').read().replace('__BUILD__',build)
-open(os.path.join(D,'sw.js'),'w',encoding='utf-8').write(sw)
-for f in os.listdir(os.path.join(S,'assets')): shutil.copy(os.path.join(S,'assets',f),D)
-open(os.path.join(D,'.nojekyll'),'w').write('')
-print('build',build)
+"""Assemble le site : python3 build.py  ->  site prêt à publier à la racine du dépôt.
+
+src/template.html + style.css + engine.js + app.js  ->  index.html (tout en un seul fichier, chargement rapide)
+src/sw.template.js                                  ->  sw.js (le numéro de version change si le contenu change)
+src/assets/*  et  src/vendor/*                      ->  copiés tels quels (icônes, manifest, bibliothèque de carte)
+Le numéro de version dépend du contenu : même sources = même version (pas de fausse « mise à jour » sur les téléphones).
+"""
+import hashlib, os, re, shutil, subprocess, sys
+
+here = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(here, 'src'); D = here
+read = lambda *p: open(os.path.join(S, *p), encoding='utf-8').read()
+
+def minify_css(css):
+    """Minification prudente : commentaires et indentation seulement (aucun risque sur calc(), sélecteurs, etc.)."""
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    out = []
+    for line in css.splitlines():
+        line = line.strip()
+        if line: out.append(line)
+    css = ''.join(l if l[-1] in '{};,' else l + ' ' for l in out)
+    css = re.sub(r'\s*([{};])\s*', r'\1', css)
+    return css.strip()
+
+tpl = read('template.html'); css = minify_css(read('style.css')); eng = read('engine.js'); app = read('app.js'); swt = read('sw.template.js')
+for name, code in (('engine', eng), ('app', app)):
+    if '</script' in code.lower(): sys.exit('ERREUR : "</script" dans %s.js casserait la page' % name)
+
+html = tpl.replace('%%STYLE%%', css).replace('%%ENGINE%%', eng).replace('%%APP%%', app)
+manifest = open(os.path.join(S, 'assets', 'manifest.webmanifest'), 'rb').read()
+build = hashlib.sha1((html + swt).encode() + manifest).hexdigest()[:10]
+html = html.replace('%%BUILD%%', build)
+left = re.findall(r'%%\w+%%', html)
+if left: sys.exit('ERREUR : marqueurs non remplacés : %s' % left)
+
+open(os.path.join(D, 'index.html'), 'w', encoding='utf-8').write(html)
+open(os.path.join(D, 'sw.js'), 'w', encoding='utf-8').write(swt.replace('__BUILD__', build))
+for f in os.listdir(os.path.join(S, 'assets')): shutil.copy(os.path.join(S, 'assets', f), D)
+vend = os.path.join(S, 'vendor')
+if os.path.isdir(vend):
+    os.makedirs(os.path.join(D, 'vendor'), exist_ok=True)
+    for f in os.listdir(vend): shutil.copy(os.path.join(vend, f), os.path.join(D, 'vendor', f))
+open(os.path.join(D, '.nojekyll'), 'w').write('')
+
+# vérification de syntaxe des scripts si Node est disponible (échec = build refusé)
+node = shutil.which('node')
+if node:
+    for name in ('engine.js', 'app.js', 'sw.template.js'):
+        r = subprocess.run([node, '--check', os.path.join(S, name)], capture_output=True, text=True)
+        if r.returncode: sys.exit('ERREUR de syntaxe dans %s :\n%s' % (name, r.stderr))
+print('build', build, '·', len(html) // 1024, 'Ko')
