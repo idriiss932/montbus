@@ -16,8 +16,31 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bus Montauban">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>/* thème appliqué avant le premier affichage (pas de flash) */
-(function(){try{var t=localStorage.getItem('mb_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=t==='dark'?'#0f0f14':'#f6f3f0';}catch(e){}})();</script>
+<script>/* thème et couleur appliqués avant le premier affichage (pas de flash) ; réutilisés ensuite par l'appli */
+(function(){
+var ACC={rose:'#c93a52',blue:'#2563eb',violet:'#7c3aed',green:'#0f7b55',orange:'#c2410c'};
+function get(k,d){try{var v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}}
+function resolve(m){
+  if(m==='night'){var h=new Date().getHours();return (h>=19||h<7)?'dark':'light';}
+  if(m==='dark'||m==='light')return m;
+  return (window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+}
+function apply(mode,acc){
+  var r=document.documentElement,t=resolve(mode),dk=t==='dark',c=ACC[acc];
+  r.dataset.theme=t;
+  var s=r.style,k=['--brand','--brand-2','--brand-soft','--brand-ink'];
+  if(!c||acc==='rose'){k.forEach(function(x){s.removeProperty(x);});}
+  else{
+    s.setProperty('--brand',c);s.setProperty('--brand-2','color-mix(in srgb,'+c+' 82%,black)');
+    s.setProperty('--brand-soft',dk?'color-mix(in srgb,'+c+' 26%,#1a1a22)':'color-mix(in srgb,'+c+' 12%,white)');
+    s.setProperty('--brand-ink',dk?'color-mix(in srgb,'+c+' 50%,white)':'color-mix(in srgb,'+c+' 80%,black)');
+  }
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.content=dk?'#0f0f14':'#f6f3f0';
+  return t;
+}
+window.MBT={ACC:ACC,apply:apply,mode:get('mb_theme','auto'),acc:get('mb_accent','rose')};
+try{apply(MBT.mode,MBT.acc);}catch(e){}
+})();</script>
 <style>%%STYLE%%</style>
 </head>
 <body>
@@ -50,6 +73,12 @@
 <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2"/></symbol>
 <symbol id="i-building" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+<symbol id="i-brief" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
 </defs></svg>
 
 <a class="skip" href="#main">Aller au contenu</a>
@@ -86,6 +115,7 @@
           <ul class="sug" id="sug-to" role="listbox" aria-label="Suggestions d'arrivée" hidden></ul>
         </div>
       </div>
+      <div class="favs" id="favs" role="group" aria-label="Favoris"></div>
       <div class="when">
         <div class="seg" id="mode" data-v="depart" role="radiogroup" aria-label="Type d'horaire">
           <button type="button" role="radio" aria-checked="true" data-m="depart">Partir à</button>
@@ -99,13 +129,21 @@
     <div id="banner"></div>
     <div id="results" aria-live="polite"></div>
     <div class="hero" id="hero">
-      <svg viewBox="0 0 300 96" aria-hidden="true">
-        <path class="road" d="M20 72H280" fill="none"/>
-        <circle class="stp" cx="34" cy="72" r="8"/><circle class="stp" cx="150" cy="72" r="8"/><circle class="stp" cx="266" cy="72" r="8"/>
-        <g class="bus"><rect x="8" y="22" width="52" height="34" rx="10" fill="var(--brand)"/><rect x="15" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="33" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="50" y="29" width="6" height="13" rx="2" fill="#fff" opacity=".92"/><circle cx="21" cy="57" r="5.5" fill="var(--ink)"/><circle cx="47" cy="57" r="5.5" fill="var(--ink)"/></g>
-      </svg>
-      <b>Où va-t-on ?</b>
-      <span>Saisis un départ et une arrivée : adresse, lieu ou arrêt.</span>
+      <div class="hmin">
+        <svg viewBox="0 0 300 96" aria-hidden="true">
+          <path class="road" d="M20 72H280" fill="none"/>
+          <circle class="stp" cx="34" cy="72" r="8"/><circle class="stp" cx="150" cy="72" r="8"/><circle class="stp" cx="266" cy="72" r="8"/>
+          <g class="bus"><rect x="8" y="22" width="52" height="34" rx="10" fill="var(--brand)"/><rect x="15" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="33" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="50" y="29" width="6" height="13" rx="2" fill="#fff" opacity=".92"/><circle cx="21" cy="57" r="5.5" fill="var(--ink)"/><circle cx="47" cy="57" r="5.5" fill="var(--ink)"/></g>
+        </svg>
+        <b id="hello">Où va-t-on ?</b>
+        <span>Saisis un départ et une arrivée : adresse, lieu ou arrêt.</span>
+      </div>
+      <div class="nearbox card" id="nearbox">
+        <div class="nh"><span class="ic"><svg class="i"><use href="#i-locate"/></svg></span><div class="nt"><b id="heroline">Autour de moi</b><small id="herosub">Les prochains bus près de toi</small></div>
+          <button class="btn sm" id="nearbtn" type="button">Voir</button>
+          <button class="ibtn sm" id="herotog" type="button" aria-expanded="true" aria-label="Réduire"><svg class="i"><use href="#i-down"/></svg></button></div>
+        <div class="nl" id="nearlist" hidden></div>
+      </div>
     </div>
   </section>
 
@@ -141,11 +179,62 @@
       <div class="upd" id="supd"></div>
     </div>
   </section>
+
+  <!-- ===== Infos ===== -->
+  <section id="v-info" class="view" role="tabpanel" aria-labelledby="tab-info" hidden>
+    <h2 class="h2">Infos &amp; réglages</h2>
+    <div class="card setbox">
+      <b class="cap0">Apparence</b>
+      <div class="chips" id="themeseg" role="radiogroup" aria-label="Thème">
+        <button type="button" role="radio" data-th="auto" aria-checked="false">Auto</button><button type="button" role="radio" data-th="light" aria-checked="false">Clair</button><button type="button" role="radio" data-th="dark" aria-checked="false">Sombre</button><button type="button" role="radio" data-th="night" aria-checked="false">Nuit auto</button>
+      </div>
+      <b class="cap0">Couleur</b>
+      <div class="swatches" id="accseg" role="radiogroup" aria-label="Couleur de l'appli">
+        <button type="button" role="radio" data-acc="rose" aria-checked="false" aria-label="Rose" style="--s:#c93a52"></button><button type="button" role="radio" data-acc="blue" aria-checked="false" aria-label="Bleu" style="--s:#2563eb"></button><button type="button" role="radio" data-acc="violet" aria-checked="false" aria-label="Violet" style="--s:#7c3aed"></button><button type="button" role="radio" data-acc="green" aria-checked="false" aria-label="Vert" style="--s:#0f7b55"></button><button type="button" role="radio" data-acc="orange" aria-checked="false" aria-label="Orange" style="--s:#c2410c"></button>
+      </div>
+    </div>
+    <div class="card updbox"><div><b>Mettre à jour l'appli</b><small id="verlbl">Version —</small></div><button class="btn pri" type="button" id="updbtn"><svg class="i"><use href="#i-refresh"/></svg><span>Mettre à jour</span></button></div>
+    <div class="legal">
+      <p class="lead">Application <b>non officielle</b> et indépendante. Elle n'est ni éditée, ni validée par TGM, le Grand Montauban ou la mairie.</p>
+      <details open><summary>Sources et licences</summary>
+        <ul>
+          <li><b>Horaires et arrêts</b> : données ouvertes du réseau TGM, publiées sur <a href="https://transport.data.gouv.fr/datasets/gtfs-de-la-societe-de-transport-urbain-du-grand-montauban-semtm" target="_blank" rel="noopener">transport.data.gouv.fr</a>, licence ODbL. Elles sont affichées telles que publiées par leur producteur.</li>
+          <li><b>Adresses</b> : <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">Base Adresse Nationale</a> (service de géocodage de la Géoplateforme), Licence Ouverte 2.0 (Etalab).</li>
+          <li><b>Lieux</b> : <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> (Komoot), à partir des données OpenStreetMap.</li>
+          <li><b>Carte</b> : <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a> (ODbL). Affichage avec MapLibre GL JS (licence BSD-3), servi par l'application elle-même.</li>
+          <li><b>Logiciel de l'application</b> : licence MIT, code source sur <a href="https://github.com/idriiss932/montbus" target="_blank" rel="noopener">GitHub</a>.</li>
+        </ul>
+      </details>
+      <details><summary>Images, logos et marques</summary>
+        <p>Le logo et les icônes de l'application ont été créés pour ce projet : aucune image, police ou logo d'un tiers n'est intégré.</p>
+        <p>« TGM » et les noms des lignes désignent uniquement le réseau de bus décrit par les données ouvertes. Leurs marques et logos appartiennent à leurs propriétaires et ne sont pas utilisés ici.</p>
+      </details>
+      <details><summary>Données personnelles</summary>
+        <ul>
+          <li>Pas de compte, pas de cookies, pas de publicité, pas de statistiques de visite.</li>
+          <li><b>Ta position</b> n'est utilisée que si tu touches un bouton de localisation (ou le suivi de trajet). Elle reste sur ton appareil et n'est envoyée à aucun serveur.</li>
+          <li><b>Ce que tu tapes</b> dans les champs d'adresse est envoyé à la Géoplateforme / Base Adresse Nationale (data.geopf.fr, ou api-adresse.data.gouv.fr en secours) et, pour les lieux, à Photon (photon.komoot.io) afin d'obtenir des suggestions.</li>
+          <li><b>La carte et les horaires</b> sont chargés depuis OpenFreeMap et data.gouv.fr : ces services voient, comme tout site web, l'adresse IP de ton appareil.</li>
+          <li><b>Stocké sur ton appareil</b> : tes dernières recherches, tes favoris (Maison, Travail, arrêts…), tes réglages d'apparence, une copie des horaires pour le mode hors ligne et une copie de l'application pour qu'elle démarre vite. Rien de tout cela n'est envoyé à un serveur ; tu peux tout effacer dans les réglages de ton navigateur.</li>
+          <li><b>Partager un trajet</b> crée un lien contenant seulement le départ, l'arrivée et l'heure : il n'est envoyé qu'à la personne que tu choisis.</li>
+          <li>L'application est hébergée par GitHub Pages, qui peut enregistrer des journaux de connexion selon sa propre politique.</li>
+        </ul>
+      </details>
+      <details><summary>Conditions d'utilisation</summary>
+        <p>Les horaires sont <b>théoriques</b>, sans suivi en temps réel : retards, suppressions et déviations ne sont pas pris en compte. Pour les perturbations, consulte <a href="https://montgm.com/info-trafic/" target="_blank" rel="noopener">montgm.com/info-trafic</a>.</p>
+        <p>L'application est fournie gratuitement, <b>« en l'état » et sans garantie</b> d'exactitude, de disponibilité ou d'adaptation à un besoin particulier. Son auteur ne peut être tenu responsable d'un trajet manqué ou d'une décision prise à partir de ces informations. Vérifie les horaires importants auprès de TGM.</p>
+      </details>
+      <details><summary>Mentions légales</summary>
+        <p><b>Éditeur</b> : projet personnel non commercial, publié par un particulier. Contact : via les « Issues » du dépôt <a href="https://github.com/idriiss932/montbus" target="_blank" rel="noopener">github.com/idriiss932/montbus</a>.</p>
+        <p><b>Hébergeur</b> : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
+      </details>
+    </div>
+  </section>
 </main>
 
 <footer>
   <p>Application non officielle. Horaires <b>théoriques</b> issus des données ouvertes du réseau TGM (ODbL, <a href="https://transport.data.gouv.fr/datasets/gtfs-de-la-societe-de-transport-urbain-du-grand-montauban-semtm" target="_blank" rel="noopener">transport.data.gouv.fr</a>) — pas de temps réel : en cas de perturbation, vérifie <a href="https://montgm.com/info-trafic/" target="_blank" rel="noopener">montgm.com/info-trafic</a>.</p>
-  <p>Les adresses et lieux saisis sont envoyés à <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">la Base Adresse Nationale</a> et à <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> pour les suggestions ; rien d'autre ne quitte ton appareil. Carte : <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Version <span id="ver">%%BUILD%%</span>.</p>
+  <p>Les adresses et lieux saisis sont envoyés à <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">la Base Adresse Nationale</a> (Géoplateforme) et à <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> pour les suggestions ; rien d'autre ne quitte ton appareil (détails dans l'onglet Infos). Carte : <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Version <span id="ver">%%BUILD%%</span>.</p>
 </footer>
 
 <nav class="tabbar" aria-label="Navigation principale">
@@ -154,9 +243,11 @@
     <button type="button" role="tab" id="tab-route" data-t="route" aria-selected="true" aria-controls="v-route"><svg class="i" style="width:24px;height:24px"><use href="#i-route"/></svg>Itinéraire</button>
     <button type="button" role="tab" id="tab-lines" data-t="lines" aria-selected="false" aria-controls="v-lines" tabindex="-1"><svg class="i" style="width:24px;height:24px"><use href="#i-bus"/></svg>Lignes</button>
     <button type="button" role="tab" id="tab-stops" data-t="stops" aria-selected="false" aria-controls="v-stops" tabindex="-1"><svg class="i" style="width:24px;height:24px"><use href="#i-stop"/></svg>Arrêts</button>
+    <button type="button" role="tab" id="tab-info" data-t="info" aria-selected="false" aria-controls="v-info" tabindex="-1"><svg class="i" style="width:24px;height:24px"><use href="#i-gear"/></svg>Infos</button>
   </div>
 </nav>
 
+<div id="follow" class="follow" role="dialog" aria-modal="true" aria-labelledby="ftitle" hidden></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 
 <script id="engine">%%ENGINE%%</script>

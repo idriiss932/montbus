@@ -481,8 +481,25 @@ const tripStops=(feed,tr)=>Array.from(feed.ST.subarray(tr.o,tr.o+tr.n));
 function lineDetail(feed,routeId,ymd){
   const idxs=feed.tripsByRoute.get(routeId)||[]; const active=activeServices(feed,ymd);
   const byDir=new Map();
+  // Sens : direction_id s'il distingue vraiment deux sens, sinon déduit de l'ordre des arrêts du parcours le plus fréquent
+  const dv=new Set(idxs.map(ti=>feed.trips[ti].dir).filter(x=>x!==''));
+  let keyOf;
+  if(dv.size>=2||!idxs.length) keyOf=ti=>feed.trips[ti].dir;
+  else{
+    const cnt=new Map();
+    for(const ti of idxs){ const sg=tripStops(feed,feed.trips[ti]).join(','); const c=cnt.get(sg); if(c) c.n++; else cnt.set(sg,{n:1,ti}); }
+    let ref=null; for(const c of cnt.values()) if(!ref||c.n>ref.n) ref=c;
+    const rt=feed.trips[ref.ti], pos=new Map();
+    tripStops(feed,rt).forEach((st,i)=>{ const k=norm(feed.stops[st].name); if(!pos.has(k)) pos.set(k,i); });
+    keyOf=ti=>{
+      const tr=feed.trips[ti], ps=[];
+      for(let k=0;k<tr.n;k++){ const q=pos.get(norm(feed.stops[feed.ST[tr.o+k]].name)); if(q!==undefined) ps.push(q); }
+      if(ps.length>=2) return ps[ps.length-1]>=ps[0]?'0':'1';
+      return (!tr.headsign||tr.headsign===rt.headsign)?'0':'1';
+    };
+  }
   for(const ti of idxs){
-    const tr=feed.trips[ti]; const key=tr.dir!==''?tr.dir:tr.headsign;
+    const tr=feed.trips[ti]; const key=keyOf(ti);
     let d=byDir.get(key); if(!d){ d={key,trips:[],pat:new Map()}; byDir.set(key,d); }
     d.trips.push(ti); const sig=tripStops(feed,tr).join(','); let p=d.pat.get(sig); if(!p){ p={n:0,ti}; d.pat.set(sig,p); } p.n++;
   }

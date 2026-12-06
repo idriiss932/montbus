@@ -202,6 +202,66 @@ const p4 = await ctx4.newPage(); watch(p4, 'small'); await p4.goto(BASE); await 
 ok(await p4.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '320 px : pas de défilement horizontal'); await shot(p4, '15-petit-ecran');
 await ctx4.close();
 
+// ======================= 7. fonctions : favoris, options, partage, suivi, accueil, réglages =======================
+console.log('\n▶ Favoris, options, partage, suivi du trajet, autour de moi, réglages');
+const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'], geolocation: { latitude: 44.0178, longitude: 1.3541 } }); await mockNetwork(ctx5);
+const p5 = await ctx5.newPage(); watch(p5, 'features'); await p5.goto(BASE); await p5.waitForSelector('#go:not([disabled])');
+const stop0 = await p5.evaluate(() => { const s = window.__mb.D.stops[0]; return { lat: s.lat, lon: s.lon, name: s.name }; });
+await ctx5.setGeolocation({ latitude: stop0.lat, longitude: stop0.lon });
+ok((await p5.$$('#tabs [role=tab]')).length === 4, '4 onglets (Itinéraire, Lignes, Arrêts, Infos)');
+// accueil : autour de moi
+await p5.click('#nearbtn'); await p5.waitForFunction(() => document.querySelector('#nearbtn').textContent === 'Actualiser', null, { timeout: 8000 });
+const heroTxt = await p5.textContent('#heroline'); ok(!(await p5.$eval('#nearlist', e => e.hidden)) && heroTxt !== 'Autour de moi', 'autour de moi : ' + heroTxt + ' · ' + (await p5.$$('#nearlist .nr')).length + ' ligne(s)');
+await p5.click('#herotog'); ok(await p5.$eval('#nearbox', e => e.classList.contains('min')) && await p5.getAttribute('#herotog', 'aria-expanded') === 'false', 'carte « autour de moi » réductible');
+await p5.click('#herotog');
+await shot(p5, '16-accueil-autour');
+// favoris de lieux
+await p5.fill('#to', 'piscine'); await p5.waitForSelector('#sug-to li.it'); await p5.click('#sug-to li.it');
+await p5.click('.fv[data-k=home]'); await p5.waitForSelector('.fv[data-k=home]:not(.empty)');
+ok(await p5.evaluate(() => JSON.parse(localStorage.getItem('mb_favs')).home.label) === 'Piscine', 'favori « Maison » enregistré');
+await p5.fill('#to', ''); await p5.click('.fv[data-k=home]');
+ok(await p5.inputValue('#to') === 'Piscine', 'touche « Maison » -> arrivée remplie');
+await p5.waitForFunction(() => document.querySelector('#from').value === 'Ma position', null, { timeout: 8000 }); ok(true, 'départ = position (géolocalisation)');
+await shot(p5, '17-favoris');
+await p5.click('.fv[data-k=edit]'); ok(!!(await p5.$('.fv .x')), 'mode modification : croix de suppression'); await p5.click('.fv[data-k=edit]');
+// recherche + options
+await p5.evaluate(() => { const n = new Date(); window.__mb.when.dt = new Date(n.getFullYear(), n.getMonth(), n.getDate(), 6, 0); });
+await p5.click('#go'); await p5.waitForSelector('.trip', { timeout: 10000 });
+const nAll = (await p5.$$('.trip')).length; ok(nAll >= 1, nAll + ' trajet(s) depuis la position');
+if (nAll > 1) { await p5.click('#opts [data-sort=fast]'); ok(await p5.getAttribute('#opts [data-sort=fast]', 'aria-pressed') === 'true', 'option « Plus rapide » active'); }
+await p5.click('#opts [data-direct]'); const nDirect = (await p5.$$('.trip')).length; ok(await p5.getAttribute('#opts [data-direct]', 'aria-pressed') === 'true' && nDirect <= nAll, 'option « Direct seulement » : ' + nDirect + ' trajet(s)');
+await p5.click('#opts [data-direct]'); await p5.click('#opts [data-sort=time]');
+await shot(p5, '18-options');
+// partage
+await p5.click('.trip >> nth=0 >> .thead'); await p5.click('.trip >> nth=0 >> [data-act=share]'); await p5.waitForSelector('.toast');
+const clip = await p5.evaluate(() => navigator.clipboard.readText()); const link = (clip.match(/https?:\/\/\S+#t=\S+/) || [])[0];
+ok(!!link, 'lien de partage copié : ' + (link || '').slice(0, 60) + '…');
+const p6 = await ctx5.newPage(); watch(p6, 'shared'); await p6.goto(link); await p6.waitForSelector('.trip', { timeout: 12000 });
+ok(await p6.inputValue('#to') === 'Piscine' && (await p6.evaluate(() => location.hash)) === '#itineraire', 'lien partagé : champs remplis, recherche lancée, adresse nettoyée');
+await p6.close();
+// raccourci #go=home
+const p7 = await ctx5.newPage(); watch(p7, 'shortcut'); await p7.goto(BASE + '#go=home'); await p7.waitForSelector('.trip', { timeout: 12000 });
+ok(await p7.inputValue('#to') === 'Piscine', 'raccourci « Maison » (#go=home) : trajet lancé'); await p7.close();
+// suivi
+await p5.click('.trip >> nth=0 >> [data-act=follow]'); await p5.waitForSelector('#follow:not([hidden])');
+ok((await p5.textContent('#ftitle')).length > 3 && await p5.evaluate(() => document.querySelector('main').inert), 'suivi : étape « ' + await p5.textContent('#ftitle') + ' », fond inerte');
+await shot(p5, '19-suivi');
+if (AXE) await axeRun(p5, 'suivi');
+await p5.keyboard.press('Escape'); await p5.waitForSelector('#follow', { state: 'hidden' });
+ok(await p5.evaluate(() => !document.querySelector('main').inert), 'suivi arrêté (Échap), fond de nouveau actif');
+// infos et réglages
+await p5.click('#tab-info'); await p5.waitForSelector('#v-info:not([hidden])');
+ok((await p5.textContent('#verlbl')).startsWith('Version '), 'version affichée : ' + await p5.textContent('#verlbl'));
+await p5.click('[data-th=dark]'); ok(await p5.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thème sombre choisi');
+await p5.click('[data-acc=blue]'); ok(await p5.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()) === '#2563eb', 'couleur bleue appliquée');
+await shot(p5, '20-infos-sombre-bleu'); await axeRun(p5, 'infos sombre bleu');
+await p5.click('[data-th=light]'); await p5.click('[data-acc=orange]'); await axeRun(p5, 'infos clair orange'); await shot(p5, '21-infos-clair-orange');
+await p5.reload(); await p5.waitForSelector('#go:not([disabled])', { state: 'attached' });
+ok(await p5.evaluate(() => document.documentElement.dataset.theme) === 'light' && await p5.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()) === '#c2410c', 'thème et couleur mémorisés après rechargement');
+await p5.click('#tab-info'); await p5.click('#updbtn'); await p5.waitForFunction(() => /jour|Rechargement|Installation/.test(document.querySelector('#updbtn').textContent), null, { timeout: 15000 }); ok(true, 'bouton « Mettre à jour » : ' + await p5.textContent('#updbtn'));
+ok((await p5.$$('.legal details')).length === 5, 'rubriques légales présentes (sources, marques, données, conditions, mentions)');
+await ctx5.close();
+
 console.log('\n▶ Console du navigateur');
 const real = logs.filter(l => !/Failed to load resource.*(503|404)/.test(l) && !/tiles|favicon|GL Driver Message/.test(l));   // « GL Driver » : bruit du rendu WebGL logiciel de Chromium headless
 real.forEach(l => console.log('  ' + l)); ok(real.length === 0, real.length ? real.length + ' message(s) d\'erreur/avertissement' : 'aucune erreur ni avertissement dans la console');

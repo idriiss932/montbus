@@ -28,3 +28,11 @@ AXE_PATH=<axe.min.js> node tests/e2e.mjs <dossier-captures>   # parcours Playwri
 ```
 
 Limites : horaires théoriques (pas de temps réel), transport à la demande exclu.
+
+## Fonctions
+
+Itinéraires (partir à / arriver avant, options : plus rapide, moins de correspondances, moins de marche, direct seulement), favoris de lieux (Maison, Travail…), arrêts favoris, partage d'un trajet par lien, suivi de trajet avec alertes, « autour de moi », lignes et horaires dans les deux sens, prochains passages, carte, thèmes clair / sombre / nuit auto et 5 couleurs, mode hors ligne. Raccourcis installables : `#go=home`, `#go=work`, `#lignes`, `#arrets`.
+
+## Licences
+
+Code : MIT (`LICENSE`). Données, cartes et marques : voir `NOTICE.md`. Application non officielle, sans lien avec TGM.

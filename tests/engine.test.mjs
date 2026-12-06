@@ -179,3 +179,11 @@ test('performance : gros réseau', async () => {
   assert.ok(res.length > 0 && arr.length > 0);
   assert.ok(tLoad < 15000 && tSearch < 3000 && tArr < 5000);
 });
+
+test('sens d\'une ligne déduits de l\'ordre des arrêts quand direction_id est absent', async () => {
+  const f = await E.loadFeed(ab(smallFeed())); f.trips.forEach(t => { t.dir = ''; t.headsign = ''; });
+  const det = E.lineDetail(f, 'A', TUE);
+  assert.equal(det.dirs.length, 2, 'deux sens détectés');
+  assert.notEqual(det.dirs[0].to, det.dirs[1].to, 'terminus opposés');
+  assert.equal(det.dirs[0].from, det.dirs[1].to);
+});
