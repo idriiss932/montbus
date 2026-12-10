@@ -332,8 +332,8 @@ body[data-tab=info] #status{display:none}
 .acts{display:flex;gap:8px;margin:4px 0 14px}
 .act{flex:1;border:1px solid var(--bd);border-radius:14px;padding:12px 10px;font-weight:800;font-size:14.5px;background:var(--soft);cursor:pointer;transition:transform .15s}
 .act.go2{background:var(--a1);border-color:var(--a1);color:#fff}.act:active{transform:scale(.96)}
-#toast{position:fixed;left:50%;bottom:calc(var(--tab) + 22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;max-width:min(92vw,420px);padding:11px 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700;font-size:14.5px;box-shadow:var(--shadow);animation:fadeUp .3s both;text-align:center}
-#offline{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:150;padding:8px 14px;border-radius:99px;background:var(--warns);color:var(--warn);font-weight:800;font-size:13px;box-shadow:var(--shadow);white-space:nowrap;animation:fadeUp .3s both}
+#toast{position:fixed;left:12px;right:12px;margin:0 auto;width:max-content;bottom:calc(var(--tab) + 22px + env(safe-area-inset-bottom));z-index:200;max-width:min(92vw,420px);padding:11px 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700;font-size:14.5px;box-shadow:var(--shadow);animation:fadeUp .3s both;text-align:center}
+#offline{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;margin:0 auto;width:max-content;z-index:150;padding:8px 14px;border-radius:99px;background:var(--warns);color:var(--warn);font-weight:800;font-size:13px;box-shadow:var(--shadow);white-space:nowrap;animation:fadeUp .3s both}
 .setbox{margin:0 0 12px;padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--bd);box-shadow:var(--shadow)}
 .setbox>b{display:block;margin-bottom:10px}
 .seg2{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px;border-radius:14px;background:var(--soft)}
@@ -365,6 +365,20 @@ body[data-tab=info] #status{display:none}
 #follow .st time{font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
 #follow .gpsb{border:1px dashed var(--bd);border-radius:14px;padding:12px;background:none;font-weight:700;color:var(--muted);cursor:pointer}
 body.following{overflow:hidden}
+.lwrap{position:relative}.lwrap .lcard{width:100%}.lwrap .lcard>span:last-child{padding-right:46px}
+.lstar{position:absolute;right:38px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer;transition:transform .2s,color .2s}
+.lstar.on{color:#f5b301}.lstar.on svg{fill:currentColor}.lstar:active{transform:translateY(-50%) scale(.85)}
+#lfav{position:static;transform:none;flex:none;margin-left:auto;background:var(--soft)}#lfav:active{transform:scale(.88)}
+#ltitle{flex:1}
+.mylines{margin:0 0 14px}.mylines h3{margin:0 4px 8px;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mlrow{display:flex;gap:10px;overflow-x:auto;padding:2px;margin:0 -2px;scroll-snap-type:x proximity;scrollbar-width:none}.mlrow::-webkit-scrollbar{display:none}
+.ml{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:11px;min-width:218px;max-width:270px;padding:11px 13px;border-radius:16px;border:1px solid var(--bd);background:var(--card);box-shadow:var(--shadow);text-align:left;color:var(--ink);cursor:pointer;animation:fadeUp .4s both;animation-delay:calc(var(--i,0)*60ms);transition:transform .15s}
+.ml:active{transform:scale(.97)}
+.ml .line{height:38px;min-width:46px;font-size:20px;border-radius:11px;flex:none}
+.ml .mlt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.ml .mlt b{font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ml .mlt small{color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ml em{flex:none;font-style:normal;font-weight:800;font-size:15px;color:var(--a1t);font-variant-numeric:tabular-nums;text-align:right;line-height:1.15}.ml em small{display:block;color:var(--muted);font-size:11.5px}
+.ml.add{min-width:0;color:var(--muted);border-style:dashed;background:transparent;box-shadow:none;font-weight:700;font-size:14.5px;padding:13px 16px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -381,6 +395,7 @@ body.following{overflow:hidden}
       <section id="pane-route">
         <h2 class="title" id="hello">Où va-t-on ?</h2>
         <div class="hero" id="hero"><div class="hrw"><div class="ht"><small id="herosub">Réseau TGM · Montauban</small><span id="heroline">Où veux-tu aller aujourd'hui ?</span></div><button type="button" class="hb" id="nearbtn" aria-label="Autour de moi"><svg class="ipin" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.6"/></svg><svg class="irf" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/></svg><span>Autour de moi</span></button><button type="button" class="hc" id="herotog" aria-label="Réduire" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div><div class="near" id="near" hidden></div></div>
+        <section class="mylines" id="mylines" hidden aria-label="Mes lignes"><h3>⭐ Mes lignes</h3><div class="mlrow" id="mlrow"></div></section>
         <div class="route">
           <span class="pin a"><i></i></span>
           <span class="pin b"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>
@@ -423,7 +438,7 @@ body.following{overflow:hidden}
           <div id="linelist"></div>
         </div>
         <div id="line-detail" hidden>
-          <div class="lhead"><button class="back" id="lback" type="button">‹ Lignes</button><div id="ltitle"></div></div>
+          <div class="lhead"><button class="back" id="lback" type="button">‹ Lignes</button><div id="ltitle"></div><button type="button" class="lstar" id="lfav" aria-label="Ajouter aux lignes favorites"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/></svg></button></div>
           <div id="ldir" role="group" aria-label="Sens"></div>
           <div class="days" id="ldays" role="group" aria-label="Jour"></div>
           <div class="mapbox lmap" id="lmap"><div class="ml">Chargement de la carte…</div></div>
@@ -459,7 +474,7 @@ body.following{overflow:hidden}
               <li><b>Ta position</b> n'est utilisée que si tu touches le bouton de localisation. Elle reste sur ton appareil et n'est envoyée à aucun serveur.</li>
               <li><b>Ce que tu tapes</b> dans les champs d'adresse est envoyé à la Base Adresse Nationale (api-adresse.data.gouv.fr) et, pour les lieux, à Photon (photon.komoot.io) afin d'obtenir des suggestions.</li>
               <li><b>La carte et les horaires</b> sont chargés depuis OpenFreeMap, unpkg.com (bibliothèque de carte) et data.gouv.fr : ces services voient, comme tout site web, l'adresse IP de ton appareil.</li>
-              <li><b>Stocké sur ton appareil</b> : tes 5 dernières recherches, tes favoris (Maison, Travail…), tes réglages d'apparence, une copie des horaires pour le mode hors-ligne et une copie de l'application pour qu'elle démarre vite. Rien de tout cela n'est envoyé à un serveur ; tu peux tout effacer dans les réglages de ton navigateur.</li>
+              <li><b>Stocké sur ton appareil</b> : tes 5 dernières recherches, tes favoris (Maison, Travail, lignes…), tes réglages d'apparence, une copie des horaires pour le mode hors-ligne et une copie de l'application pour qu'elle démarre vite. Rien de tout cela n'est envoyé à un serveur ; tu peux tout effacer dans les réglages de ton navigateur.</li>
               <li><b>Partager un trajet</b> crée un lien contenant seulement le départ, l'arrivée et l'heure : il n'est envoyé qu'à la personne que tu choisis.</li>
               <li>L'application est hébergée par GitHub Pages, qui peut enregistrer des journaux de connexion selon sa propre politique.</li>
             </ul>
@@ -1440,6 +1455,44 @@ function tabTo(w){
   window.scrollTo(0,0);
 }
 $('#tab-route').onclick=()=>tabTo('route'); $('#tab-lines').onclick=()=>tabTo('lines'); $('#tab-info').onclick=()=>tabTo('info'); document.body.dataset.tab='route';
+const STARSVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/></svg>';
+function favLines(){ try{ const a=JSON.parse(lsGet('mb_favlines','[]')); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+const sameLine=(f,l)=>f.id===l.id||f.short===l.short;
+function isFavLine(l){ return favLines().some(f=>sameLine(f,l)); }
+function toggleFavLine(l){
+  let a=favLines(); const on=!a.some(f=>sameLine(f,l));
+  a=on?a.concat([{id:l.id,short:l.short}]):a.filter(f=>!sameLine(f,l));
+  lsSet('mb_favlines',JSON.stringify(a)); renderFavLines(); updateLfav();
+  toast(on?'⭐ Ligne '+l.short+' ajoutée à l\'accueil':'Ligne '+l.short+' retirée des favoris'); return on;
+}
+function updateLfav(){ const b=$('#lfav'); if(!b||!LS.line) return; const on=isFavLine(LS.line); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',on?'Retirer des lignes favorites':'Ajouter aux lignes favorites'); }
+$('#lfav').addEventListener('click',()=>{ if(!LS.line) return; toggleFavLine(LS.line); const k=[...document.querySelectorAll('#linelist [data-star]')].find(x=>x.dataset.star===LS.line.id); if(k) k.classList.toggle('on',isFavLine(LS.line)); });
+const hmin=m=>m<60?m+' min':(Math.floor(m/60)+' h '+(m%60?pad(m%60)+' min':'')).trim();
+function renderFavLines(){
+  const box=$('#mylines'), row=$('#mlrow'); if(!box) return;
+  if(!feed){ box.hidden=true; return; }
+  const all=E.lines(feed), favs=favLines().map(f=>all.find(l=>l.id===f.id)||all.find(l=>l.short===f.short)).filter(Boolean);
+  box.hidden=false;
+  if(!favs.length){ row.innerHTML='<button class="ml add" type="button" data-add="1">⭐ Ajoute tes lignes préférées</button>'; return; }
+  const info=new Map(); let ok=false; const now=new Date(), nowSec=now.getHours()*3600+now.getMinutes()*60;
+  if(NEAR.pos){
+    const ymd=ymdOfDate(now);
+    if(ymd>=feed.validFrom&&ymd<=feed.validTo){ ok=true;
+      const gs=feed.groups.map(g=>({g,d:E.distM(NEAR.pos.lat,NEAR.pos.lon,g.lat,g.lon)})).filter(x=>x.d<=1500).sort((a,b)=>a.d-b.d).slice(0,8);
+      const want=new Set(favs.map(l=>l.short));
+      for(const {g,d} of gs) for(const x of E.departures(feed,ymd,g.ids,nowSec,60)){ if(!want.has(x.route.short)) continue; const c=info.get(x.route.short); if(!c||x.dep<c.x.dep) info.set(x.route.short,{g,d,x}); }
+    }
+  }
+  row.innerHTML=favs.map((l,i)=>{
+    const n=info.get(l.short); let mid,end='';
+    if(n){ const m=Math.round((n.x.dep-nowSec)/60);
+      mid='<b>'+esc(nice(n.x.headsign||l.long))+'</b><small>'+esc(nice(n.g.name))+' · '+Math.round(n.d/10)*10+' m</small>';
+      end='<em>'+fmt(n.x.dep)+'<small>'+(m<=0?'maintenant':'dans '+hmin(m))+'</small></em>'; }
+    else if(ok) mid='<b>Ligne '+esc(l.short)+'</b><small>Pas de passage près de toi</small>';
+    else mid='<b>'+esc(nice(l.long.replace(/^[^:]*:\s*/,'')))+'</b><small>Voir les horaires</small>';
+    return '<button class="ml" type="button" data-r="'+esc(l.id)+'" style="--i:'+i+'">'+badge(l)+'<span class="mlt">'+mid+'</span>'+end+'</button>'; }).join('');
+}
+$('#mlrow').addEventListener('click',e=>{ const b=e.target.closest('.ml'); if(!b) return; if(b.dataset.add){ tabTo('lines'); return; } tabTo('lines'); openLine(b.dataset.r); });
 function renderLineList(){
   const box=$('#linelist'); if(!box) return;
   if(!feed){ box.innerHTML='<div class="notice info">Les horaires ne sont pas encore chargés…</div>'; return; }
@@ -1449,18 +1502,20 @@ function renderLineList(){
   let html='',i=0;
   for(const [name,fn] of groups){
     const g=rest.filter(fn); rest=rest.filter(l=>!g.includes(l)); if(!g.length) continue;
-    html+='<h3 class="lg">'+name+'</h3><div class="lgrid">'+g.map(l=>'<button class="lcard" type="button" data-r="'+esc(l.id)+'" style="--i:'+(i++)+'">'+badge(l)+'<span>'+esc(nice(l.long.replace(/^[^:]*:\s*/,'')))+'</span></button>').join('')+'</div>';
+    html+='<h3 class="lg">'+name+'</h3><div class="lgrid">'+g.map(l=>'<div class="lwrap"><button class="lcard" type="button" data-r="'+esc(l.id)+'" style="--i:'+(i++)+'">'+badge(l)+'<span>'+esc(nice(l.long.replace(/^[^:]*:\s*/,'')))+'</span></button><button type="button" class="lstar'+(isFavLine(l)?' on':'')+'" data-star="'+esc(l.id)+'" aria-label="Favori ligne '+esc(l.short)+'">'+STARSVG+'</button></div>').join('')+'</div>';
   }
   box.innerHTML=html||'<div class="notice warn">Aucune ligne ne correspond.</div>';
 }
 $('#lfilter').addEventListener('input',renderLineList);
-$('#linelist').addEventListener('click',e=>{ const c=e.target.closest('.lcard'); if(c) openLine(c.dataset.r); });
+$('#linelist').addEventListener('click',e=>{
+  const s=e.target.closest('.lstar'); if(s){ const l=E.lines(feed).find(x=>x.id===s.dataset.star); if(l){ const on=toggleFavLine(l); s.classList.toggle('on',on); } return; }
+  const c=e.target.closest('.lcard'); if(c) openLine(c.dataset.r); });
 function openLine(id){
   LS.route=id; LS.line=E.lines(feed).find(l=>l.id===id); LS.dir=0; LS.stopId=null; LS.showPast=false; LS.ymd=ymdOf($('#date').value);
   $('#lines-home').hidden=true; $('#line-detail').hidden=false;
   $('#ltitle').innerHTML=badge(LS.line)+'<span class="n">'+esc(nice(LS.line.long.replace(/^[^:]*:\s*/,'')))+'</span>';
   LS.detail=E.lineDetail(feed,id,LS.ymd);
-  renderDays(); renderDirs(); renderTT(); renderLineMap();
+  updateLfav(); renderDays(); renderDirs(); renderTT(); renderLineMap();
   $('#pane-lines').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function closeLine(){
@@ -1562,7 +1617,7 @@ $('#install').onclick=async()=>{
   if(deferredInstall){ deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall=null; $('#install').hidden=true; }
   else notice('info','Sur iPhone : touche <b>Partager</b> <span style="font-size:1.1em">⎙</span> puis <b>Sur l\'écran d\'accueil</b>.');
 };
-const BUILD='133833b9dd'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
+const BUILD='24e3a37f0d'; $('#verlbl').textContent='Version '+BUILD.slice(0,6);
 let REG=null;
 $('#updbtn').onclick=async()=>{
   const btn=$('#updbtn'), say=s=>{ btn.textContent=s; }; btn.disabled=true; say('Recherche…');
@@ -1635,7 +1690,7 @@ applyTheme();
 (function(){ const h=new Date().getHours(); $('#hello').textContent=(h<5?'Bonne nuit':h<18?'Bonjour':'Bonsoir')+' 👋'; })();
 const NEAR={pos:null,timer:null};
 function nearbyRender(){
-  const box=$('#near'); if(!feed||!NEAR.pos) return;
+  const box=$('#near'); if(!feed||!NEAR.pos) return; renderFavLines();
   const {lat,lon}=NEAR.pos, now=new Date(), ymd=ymdOfDate(now), nowSec=now.getHours()*3600+now.getMinutes()*60;
   if(ymd<feed.validFrom||ymd>feed.validTo){ box.hidden=false; box.innerHTML='<div class="nr" style="--i:0"><span class="nh">Pas d\'horaires pour aujourd\'hui</span></div>'; return; }
   const gs=feed.groups.map(g=>({g,d:E.distM(lat,lon,g.lat,g.lon)})).filter(x=>x.d<=800).sort((a,b)=>a.d-b.d).slice(0,4);
@@ -1745,7 +1800,7 @@ function handleHash(){
     setNow(); sel.to=it; $('#to').value=it.label; useGps(()=>$('#go').click());
   }
 }
-window.__feedReady=()=>{ handleHash(); try{ if(navigator.permissions) navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted') nearby(true); }).catch(()=>{}); }catch(e){} };
+window.__feedReady=()=>{ renderFavLines(); handleHash(); try{ if(navigator.permissions) navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted') nearby(true); }).catch(()=>{}); }catch(e){} };
 
 // ---- suivi du trajet
 const FO={j:null,a:null,b:null,segs:[],timer:null,wl:null,alerted:{},watch:null,pos:null};
