@@ -286,7 +286,7 @@ svg.map{width:100%;height:auto;max-height:260px;border-radius:var(--r-md);margin
 .ttwrap{margin-top:14px}
 .tthead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 4px 8px}
 .tthead b{font-size:17px;letter-spacing:-.02em}.tthead span{font-size:13px;color:var(--muted)}
-.tt{overflow:auto;max-height:68vh;border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface);scrollbar-width:thin;overscroll-behavior:contain}
+.tt{overflow:auto;max-height:none;border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface);scrollbar-width:thin;overscroll-behavior:contain}
 .tt table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:14px;width:max-content;min-width:100%}
 .tt th{position:sticky;left:0;z-index:2;text-align:left;font-weight:600;padding:10px 12px;background:var(--surface);border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
 .tt td{padding:10px 12px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
