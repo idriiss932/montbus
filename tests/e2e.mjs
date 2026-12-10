@@ -260,6 +260,23 @@ await p5.reload(); await p5.waitForSelector('#go:not([disabled])', { state: 'att
 ok(await p5.evaluate(() => document.documentElement.dataset.theme) === 'light' && await p5.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()) === '#c2410c', 'thème et couleur mémorisés après rechargement');
 await p5.click('#tab-info'); await p5.click('#updbtn'); await p5.waitForFunction(() => /jour|Rechargement|Installation/.test(document.querySelector('#updbtn').textContent), null, { timeout: 15000 }); ok(true, 'bouton « Mettre à jour » : ' + await p5.textContent('#updbtn'));
 ok((await p5.$$('.legal details')).length === 5, 'rubriques légales présentes (sources, marques, données, conditions, mentions)');
+// lignes favorites
+console.log('\n▶ Lignes favorites');
+ok(await p5.$eval('#mylines', e => !e.hidden) && /Ajoute tes lignes/.test(await p5.textContent('#mlrow')), 'accueil : invitation à ajouter des lignes');
+await p5.click('#tab-lines'); await p5.waitForSelector('.lcard');
+await p5.click('#linelist [data-star]'); await p5.waitForTimeout(200);
+const fl = await p5.evaluate(() => JSON.parse(localStorage.getItem('mb_favlines') || '[]'));
+ok(fl.length === 1 && (await p5.getAttribute('#linelist [data-star]', 'aria-pressed')) === 'true', 'étoile d\'une ligne -> enregistrée (' + (fl[0] && fl[0].short) + ')');
+await p5.click('#linelist .lcard'); await p5.waitForSelector('#line-detail:not([hidden])');
+ok(await p5.getAttribute('#lfav', 'aria-pressed') === 'true', 'fiche de la ligne : étoile déjà allumée');
+await p5.click('#lfav'); ok(await p5.getAttribute('#lfav', 'aria-pressed') === 'false' && (await p5.evaluate(() => JSON.parse(localStorage.getItem('mb_favlines')))).length === 0, 'étoile de la fiche : retire le favori');
+await p5.click('#lfav');
+await p5.click('#lback'); await p5.click('#tab-route'); await p5.waitForSelector('#mlrow .ml:not(.add)');
+await p5.waitForFunction(() => /dans|Maintenant|Pas de passage/.test(document.querySelector('#mlrow').textContent), null, { timeout: 8000 });
+ok(true, 'accueil : « Mes lignes » -> ' + (await p5.textContent('#mlrow')).replace(/\s+/g, ' ').slice(0, 80));
+if (SHOTS) { await p5.evaluate(() => document.querySelector('#mylines').scrollIntoView({ block: 'center' })); await p5.waitForTimeout(1200); await p5.screenshot({ path: path.join(SHOTS, 'mes-lignes.png') }); }
+await p5.click('#mlrow .ml'); await p5.waitForSelector('#line-detail:not([hidden])'); ok(true, 'carte « Mes lignes » -> ouvre la fiche de la ligne');
+await p5.goto(BASE); await p5.waitForSelector('#go:not([disabled])'); ok((await p5.$$('#mlrow .ml:not(.add)')).length === 1, 'favori de ligne mémorisé après rechargement');
 await ctx5.close();
 
 console.log('\n▶ Console du navigateur');

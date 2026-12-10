@@ -322,6 +322,24 @@ svg.map{width:100%;height:auto;max-height:260px;border-radius:var(--r-md);margin
 .favbtn[aria-pressed=true]{color:#e8a317;border-color:#e8a317}
 .favbtn[aria-pressed=true] svg{fill:currentColor}
 .favbtn.pop svg{animation:starpop .4s var(--spring)}
+.lw{position:relative}.lw .lcard{width:100%;height:100%}
+.lw .favbtn{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:12px;border-color:transparent;background:transparent}
+.lw .favbtn[aria-pressed=true]{border-color:transparent}
+/* ===== accueil : mes lignes ===== */
+.mylines{margin-top:18px;text-align:left;animation:rise .45s var(--ease) both}
+.mylines .cap{margin:0 4px 8px}
+.mlrow{display:flex;gap:10px;overflow-x:auto;margin:0 -4px;padding:2px 4px 6px;scroll-snap-type:x proximity;scrollbar-width:none}
+.mlrow::-webkit-scrollbar{display:none}
+.ml{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:11px;min-width:224px;max-width:290px;padding:11px 13px;text-align:left;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);box-shadow:var(--shadow-1,none);color:var(--ink);transition:transform .15s,border-color .15s;animation:rise .4s var(--ease) both;animation-delay:calc(var(--i,0)*55ms)}
+.ml:hover{border-color:var(--c,var(--brand))}.ml:active{transform:scale(.97)}
+.ml .line{height:36px;min-width:46px;font-size:19px;border-radius:11px;flex:none}
+.ml .mt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ml .mt b{font-size:14.5px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml .mt small{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml .wh{flex:none;text-align:right;font-weight:800;font-size:16px;line-height:1.2;font-variant-numeric:tabular-nums}
+.ml .wh small{display:block;font-weight:600;font-size:12px;color:var(--muted)}
+.ml.add{min-width:0;border-style:dashed;color:var(--muted);box-shadow:none;background:transparent;font-weight:700;font-size:14px}
+.ml.add .i{width:18px;height:18px;color:#e8a317}
 @keyframes starpop{40%{transform:scale(1.5) rotate(-12deg)}}
 .upd{font-size:12.5px;color:var(--muted);margin:10px 4px 0;display:flex;align-items:center;gap:6px}
 .sgo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}

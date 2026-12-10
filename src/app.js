@@ -306,7 +306,7 @@ async function initFeed(buf,opts){
   $('#go').disabled=false; $('#gotxt').textContent='Rechercher';
   checkRange(); renderLineList(); renderStopList();
   setNote('load');
-  renderFavs();
+  renderFavs(); renderMyLines();
   if(first){ render(); if(!handleHash()){ try{ if(navigator.permissions) navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted') nearby(true); }).catch(()=>{}); }catch(e){} } }
   else {
     if(NEAR.pos) nearbyRender();   // horaires remplacés : les fiches ouvertes sont rechargées (les numéros d'arrêts ont pu changer)
@@ -804,18 +804,20 @@ function renderLineList(){
   let html='',i=0;
   for(const [name,fn] of groups){
     const g=rest.filter(fn); rest=rest.filter(l=>!g.includes(l)); if(!g.length) continue;
-    html+='<h3 class="cap">'+name+'</h3><div class="lgrid">'+g.map(l=>'<button class="lcard" type="button" data-r="'+esc(l.id)+'" style="--i:'+Math.min(i++,24)+';--c:'+routeColor(l)+'">'+badge(l)+'<span>'+esc(l.long)+'</span></button>').join('')+'</div>';
+    html+='<h3 class="cap">'+name+'</h3><div class="lgrid">'+g.map(l=>{ const on=isFavLine(l); return '<div class="lw"><button class="lcard" type="button" data-r="'+esc(l.id)+'" style="--i:'+Math.min(i++,24)+';--c:'+routeColor(l)+'">'+badge(l)+'<span>'+esc(l.long)+'</span></button><button class="favbtn" type="button" data-star="'+esc(l.id)+'" aria-pressed="'+on+'" aria-label="'+(on?'Retirer la ligne '+esc(l.short)+' des favoris':'Ajouter la ligne '+esc(l.short)+' aux favoris')+'">'+ic('star')+'</button></div>'; }).join('')+'</div>';
   }
   box.innerHTML=html||'<div class="notice warn">'+ic('alert')+'<div class="body">Aucune ligne ne correspond.</div></div>';
 }
 $('#lfilter').addEventListener('input',renderLineList);
 $('#lsearch .clr').onclick=()=>{ $('#lfilter').value=''; renderLineList(); $('#lfilter').focus(); };
-$('#linelist').addEventListener('click',e=>{ const c=e.target.closest('.lcard'); if(c) navTo('lines',c.dataset.r); });
+$('#linelist').addEventListener('click',e=>{
+  const s=e.target.closest('[data-star]'); if(s){ const l=D.lines.find(x=>x.id===s.dataset.star); if(l){ const on=toggleFavLine(l); s.setAttribute('aria-pressed',on); s.setAttribute('aria-label',(on?'Retirer la ligne ':'Ajouter la ligne ')+l.short+(on?' des favoris':' aux favoris')); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); } return; }
+  const c=e.target.closest('.lcard'); if(c) navTo('lines',c.dataset.r); });
 async function openLine(id){
   const line=D.lines.find(l=>l.id===id); if(!line){ navTo('lines',null,true); return; }
   LS.route=id; LS.line=line; LS.dir=0; LS.date=sod(when.dt);
   $('#lines-home').hidden=true; $('#line-detail').hidden=false; $('#lmap').hidden=true; $('#lmapbtn').lastChild.textContent='Voir le tracé sur la carte';
-  $('#ltitle').innerHTML=badge(LS.line)+'<span class="n">'+esc(LS.line.long)+'</span>';
+  $('#ltitle').innerHTML=badge(LS.line)+'<span class="n">'+esc(LS.line.long)+'</span>'; syncLfav();
   $('#tt').innerHTML='<div class="sk" style="height:200px;border:0"></div>'; $('#ldir').innerHTML='';
   window.scrollTo({top:0,behavior:'auto'});
   renderLineDays(); await loadLineDetail();
@@ -1009,7 +1011,7 @@ const NEAR={pos:null,timer:null};
 const hmStr=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+pad(m%60):'');
 (function(){ const h=new Date().getHours(); $('#hello').textContent=(h<5?'Bonne nuit':h<18?'Bonjour':'Bonsoir')+', où va-t-on ?'; })();
 async function nearbyRender(){
-  if(!D||!NEAR.pos) return;
+  if(!D||!NEAR.pos) return; renderMyLines();
   const {lat,lon}=NEAR.pos, now=new Date(), ymd=ymdOfDate(now), nowSec=now.getHours()*3600+now.getMinutes()*60, box=$('#nearlist');
   box.hidden=false;
   if(ymd<D.validFrom||ymd>D.validTo){ box.innerHTML='<div class="nr"><span class="hs"><b>Pas d\'horaires pour aujourd\'hui</b></span></div>'; return; }
@@ -1040,6 +1042,53 @@ function heroMin(v){ $('#nearbox').classList.toggle('min',v); const b=$('#heroto
 $('#herotog').onclick=()=>heroMin(!$('#nearbox').classList.contains('min'));
 if(lsGet('mb_hero',0)==1) heroMin(true);
 $('#nearbtn').onclick=()=>{ if(!D){ toast('Horaires en cours de chargement…'); return; } nearby(false); };
+
+// =====================================================================
+//  LIGNES FAVORITES : étoile dans « Lignes », rangée « Mes lignes » sur l'accueil
+// =====================================================================
+function favLines(){ const a=lsGet('mb_favlines',[]); return Array.isArray(a)?a.filter(f=>f&&f.short):[]; }
+const sameLine=(f,l)=>f.id===l.id||f.short===l.short;
+const isFavLine=l=>favLines().some(f=>sameLine(f,l));
+function toggleFavLine(l){
+  let a=favLines(); const on=!a.some(f=>sameLine(f,l));
+  a=on?a.concat([{id:l.id,short:l.short}]):a.filter(f=>!sameLine(f,l));
+  lsSet('mb_favlines',a); renderMyLines(); syncLfav();
+  toast(on?'Ligne '+esc(l.short)+' ajoutée à l\'accueil':'Ligne '+esc(l.short)+' retirée des favoris'); return on;
+}
+function syncLfav(){
+  const b=$('#lfav'); if(!b||!LS.line) return; const on=isFavLine(LS.line);
+  b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',on?'Retirer des lignes favorites':'Ajouter aux lignes favorites');
+}
+$('#lfav').onclick=function(){
+  if(!LS.line) return; const on=toggleFavLine(LS.line); this.classList.remove('pop'); void this.offsetWidth; this.classList.add('pop');
+  const k=[...document.querySelectorAll('#linelist [data-star]')].find(x=>x.dataset.star===LS.line.id); if(k) k.setAttribute('aria-pressed',on);
+};
+let mlSeq=0;
+async function renderMyLines(){
+  const box=$('#mylines'), row=$('#mlrow'); if(!box) return;
+  if(!D){ box.hidden=true; return; }
+  const favs=favLines().map(f=>D.lines.find(l=>l.id===f.id)||D.lines.find(l=>l.short===f.short)).filter(Boolean);
+  box.hidden=false;
+  if(!favs.length){ row.innerHTML='<button class="ml add" type="button" data-add="1">'+ic('star')+'Ajoute tes lignes préférées</button>'; return; }
+  const seq=++mlSeq, info=new Map(); let located=false;
+  const paint=()=>{ if(seq!==mlSeq) return; const ns=nowSecOf();
+    row.innerHTML=favs.map((l,i)=>{ const n=info.get(l.short); let mid,end='';
+      if(n){ const m=Math.round((n.x.dep-ns)/60); mid='<b>'+esc(n.x.headsign||l.long)+'</b><small>'+esc(n.g.name)+' · '+Math.round(n.d/10)*10+' m</small>'; end='<span class="wh">'+fmt(n.x.dep)+'<small>'+(m<=0?'maintenant':'dans '+hmStr(m))+'</small></span>'; }
+      else if(located) mid='<b>Ligne '+esc(l.short)+'</b><small>Pas de passage près de toi</small>';
+      else mid='<b>'+esc(l.long)+'</b><small>Voir les horaires</small>';
+      return '<button class="ml" type="button" data-r="'+esc(l.id)+'" style="--i:'+i+';--c:'+routeColor(l)+'">'+badge(l)+'<span class="mt">'+mid+'</span>'+end+'</button>'; }).join(''); };
+  paint();
+  if(!NEAR.pos) return;
+  const now=new Date(), ymd=ymdOfDate(now), ns=nowSecOf();
+  if(ymd<D.validFrom||ymd>D.validTo) return;
+  const {lat,lon}=NEAR.pos, want=new Set(favs.map(l=>l.short));
+  const gs=D.groups.map(g=>({g,d:E.distM(lat,lon,g.lat,g.lon)})).filter(x=>x.d<=1500).sort((a,b)=>a.d-b.d).slice(0,8);
+  const lists=await Promise.all(gs.map(async x=>{ try{ return (await Eng.call('departures',ymd,x.g.ids,ns,60)).map(z=>({g:x.g,d:x.d,x:z})); }catch(e){ return []; } }));
+  if(seq!==mlSeq) return; located=true;
+  for(const it of lists.flat()){ if(!want.has(it.x.route.short)) continue; const c=info.get(it.x.route.short); if(!c||it.x.dep<c.x.dep) info.set(it.x.route.short,it); }
+  paint();
+}
+$('#mlrow').addEventListener('click',e=>{ const b=e.target.closest('.ml'); if(!b) return; if(b.dataset.add) navTo('lines'); else navTo('lines',b.dataset.r); });
 
 // =====================================================================
 //  LIENS PARTAGÉS (#t=…) ET RACCOURCIS (#go=home|work)
