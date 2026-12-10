@@ -278,6 +278,13 @@ await p5.waitForFunction(() => /dans|Maintenant|Pas de passage/.test(document.qu
 ok(true, 'accueil : « Mes lignes » -> ' + (await p5.textContent('#mlrow')).replace(/\s+/g, ' ').slice(0, 80));
 if (SHOTS) { await p5.evaluate(() => document.querySelector('#mylines').scrollIntoView({ block: 'center' })); await p5.waitForTimeout(1200); await p5.screenshot({ path: path.join(SHOTS, 'mes-lignes.png') }); }
 await p5.click('#mlrow .ml'); await p5.waitForSelector('#line-detail:not([hidden])'); ok(true, 'carte « Mes lignes » -> ouvre la fiche de la ligne');
+// passage d'un arrêt -> ligne complète
+await p5.click('#tab-stops'); await p5.waitForSelector('#stoplist button, #stoplist .sitem, #stoplist [data-k]', { timeout: 5000 }).catch(() => {});
+await p5.evaluate(() => { location.hash = '#arrets/' + encodeURIComponent(window.__mb.D.groups[0].key); });
+await p5.waitForSelector('#sdeps button.dep', { timeout: 8000 });
+const depTxt = (await p5.textContent('#sdeps button.dep')).replace(/\s+/g, ' ').slice(0, 50);
+await p5.click('#sdeps button.dep'); await p5.waitForSelector('#line-detail:not([hidden]) #tt table'); await p5.waitForTimeout(500);
+ok(await p5.$('#tt tr.here') !== null && await p5.$('#tt td.me') !== null, 'passage touché (' + depTxt + ') -> ligne complète, arrêt et horaire surlignés'); await shot(p5, 'passage-ligne');
 await p5.goto(BASE); await p5.waitForSelector('#go:not([disabled])'); ok((await p5.$$('#mlrow .ml:not(.add)')).length === 1, 'favori de ligne mémorisé après rechargement');
 await ctx5.close();
 

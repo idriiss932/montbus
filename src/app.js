@@ -815,7 +815,7 @@ $('#linelist').addEventListener('click',e=>{
   const c=e.target.closest('.lcard'); if(c) navTo('lines',c.dataset.r); });
 async function openLine(id){
   const line=D.lines.find(l=>l.id===id); if(!line){ navTo('lines',null,true); return; }
-  LS.route=id; LS.line=line; LS.dir=0; LS.date=sod(when.dt);
+  LS.route=id; LS.line=line; LS.dir=0; LS.date=sod(when.dt); LS.focus=null; wantDate();
   $('#lines-home').hidden=true; $('#line-detail').hidden=false; $('#lmap').hidden=true; $('#lmapbtn').lastChild.textContent='Voir le tracé sur la carte';
   $('#ltitle').innerHTML=badge(LS.line)+'<span class="n">'+esc(LS.line.long)+'</span>'; syncLfav();
   $('#tt').innerHTML='<div class="sk" style="height:200px;border:0"></div>'; $('#ldir').innerHTML='';
@@ -829,6 +829,7 @@ async function loadLineDetail(){
   catch(err){ $('#tt').innerHTML='<div class="notice err" style="margin:12px">'+esc(err.message)+'</div>'; return; }
   if(LS.dir>=LS.detail.dirs.length) LS.dir=0;
   renderDirs(); renderTT(); if(!$('#lmap').hidden) renderLineMap();
+  applyWant();
 }
 function closeLine(){
   for(const m of [...maps]) if(m.line){ try{ m.map.remove(); }catch(e){} maps.delete(m); }
@@ -848,12 +849,15 @@ function renderTT(){
   const nx=y===today?dir.cols.findIndex(c=>{ const f=c.t.find(x=>x!==null); return f>=nowSec; }):-1;
   let h='<table><tbody>';
   dir.rows.forEach((s,ri)=>{
-    h+='<tr'+(ri===0||ri===dir.rows.length-1?' class="end"':'')+'><th scope="row">'+esc(D.stops[s].name)+'</th>';
-    dir.cols.forEach((c,ci)=>{ h+='<td'+(ci===nx?' class="nx"':'')+'>'+(c.t[ri]===null?'<i>·</i>':fmt(c.t[ri]))+'</td>'; });
+    const here=LS.focus&&LS.focus.ri===ri;
+    h+='<tr'+(here?' class="here"':ri===0||ri===dir.rows.length-1?' class="end"':'')+'><th scope="row">'+esc(D.stops[s].name)+'</th>';
+    dir.cols.forEach((c,ci)=>{ const cl=(ci===nx?'nx ':'')+(here&&LS.focus.ci===ci?'me':''); h+='<td'+(cl.trim()?' class="'+cl.trim()+'"':'')+'>'+(c.t[ri]===null?'<i>·</i>':fmt(c.t[ri]))+'</td>'; });
     h+='</tr>';
   });
   box.innerHTML=h+'</tbody></table>';
-  if(nx>0){ const td=box.querySelector('td.nx'); if(td) box.scrollLeft=Math.max(0,td.offsetLeft-box.clientWidth/2+td.offsetWidth/2); } else box.scrollLeft=0;
+  const tdf=LS.focus&&LS.focus.ci>=0?box.querySelector('td.me'):null;
+  if(tdf){ const thw=(box.querySelector('th')||{}).offsetWidth||0; box.scrollLeft=Math.max(0,tdf.offsetLeft-thw-(box.clientWidth-thw)/2+tdf.offsetWidth/2); }
+  else if(nx>0){ const td=box.querySelector('td.nx'); if(td) box.scrollLeft=Math.max(0,td.offsetLeft-box.clientWidth/2+td.offsetWidth/2); } else box.scrollLeft=0;
 }
 $('#lmapbtn').onclick=function(){
   const box=$('#lmap'); box.hidden=!box.hidden; this.lastChild.textContent=box.hidden?'Voir le tracé sur la carte':'Masquer la carte';
@@ -944,9 +948,29 @@ async function refreshDeps(){
   if(!list.length){ $('#sdeps').innerHTML='<div style="padding:18px;color:var(--muted)">Plus aucun passage prévu aujourd\'hui à cet arrêt.</div>'; }
   else $('#sdeps').innerHTML=list.map(x=>{
     const m=Math.round((x.dep-now)/60), soon=m<=1, rel=x.dep>=86400?'demain':soon?'À l\'approche':m<60?'dans '+m+' min':'dans '+Math.floor(m/60)+' h '+pad(m%60);
-    return '<div class="dep'+(soon?' now':'')+'">'+badge(x.route)+'<div class="hs"><b>'+esc(x.headsign||x.route.long||'')+'</b><small>'+esc(D.stops[x.stop].name)+'</small></div><div class="wh"><b>'+fmt(x.dep)+'</b><small>'+rel+'</small></div></div>';
+    return '<button type="button" class="dep'+(soon?' now':'')+'" data-r="'+esc(x.rid||'')+'" data-s="'+x.stop+'" data-t="'+x.dep+'" data-h="'+esc(x.headsign||'')+'" aria-label="Ligne '+esc(x.route.short)+' vers '+esc(x.headsign||'')+' à '+fmt(x.dep)+' : voir la ligne complète">'+badge(x.route)+'<div class="hs"><b>'+esc(x.headsign||x.route.long||'')+'</b><small>'+esc(D.stops[x.stop].name)+'</small></div><div class="wh"><b>'+fmt(x.dep)+'</b><small>'+rel+'</small></div>'+ic('left').replace('class="i"','class="i go"')+'</button>';
   }).join('');
   const n=new Date(); $('#supd').innerHTML=ic('clock','width:15px;height:15px')+'Mis à jour à '+pad(n.getHours())+':'+pad(n.getMinutes())+' · horaires théoriques';
+}
+$('#sdeps').addEventListener('click',e=>{
+  const b=e.target.closest('button.dep'); if(!b||!b.dataset.r) return;
+  const dep=+b.dataset.t; LS.want={stop:+b.dataset.s,dep:dep%86400,day:dep>=86400?1:0,headsign:b.dataset.h};
+  if(LS.route===b.dataset.r){ navTo('lines',b.dataset.r); wantDate(); renderLineDays(); loadLineDetail(); }
+  else navTo('lines',b.dataset.r);
+});
+function wantDate(){ if(!LS.want) return; const d=sod(new Date()); d.setDate(d.getDate()+LS.want.day); LS.date=d; }
+// choisit le sens, la colonne et la ligne du passage touché dans la fiche d'un arrêt
+function applyWant(){
+  const w=LS.want; if(!w||!LS.detail) return; LS.want=null; LS.focus=null;
+  const nm=s=>E.norm(D.stops[s].name), target=nm(w.stop), hs=E.norm(w.headsign||'');
+  let best=-1,bestScore=-1,bestRi=-1;
+  LS.detail.dirs.forEach((d,i)=>{ const ri=d.rows.findIndex(s=>s===w.stop||nm(s)===target); if(ri<0) return;
+    let sc=1; if(ri<d.rows.length-1) sc+=1; if(hs&&(E.norm(d.label||'')===hs||E.norm(nm(d.rows[d.rows.length-1]))===hs)) sc+=2;
+    if(d.cols.some(c=>c.t[ri]===w.dep)) sc+=1; if(sc>bestScore){ best=i; bestScore=sc; bestRi=ri; } });
+  if(best<0) return;
+  LS.dir=best; const d=LS.detail.dirs[best], ci=d.cols.findIndex(c=>c.t[bestRi]===w.dep);
+  LS.focus={ri:bestRi,ci}; renderDirs(); renderTT();
+  const tr=$('#tt tr.here'); if(tr){ setTimeout(()=>tr.scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'}),80); }
 }
 function startStopTimer(){ stopStopTimer(); SS.timer=setInterval(()=>{ if(!document.hidden&&curTab==='stops'&&SS.group) refreshDeps(); },20000); }
 function stopStopTimer(){ clearInterval(SS.timer); SS.timer=null; }

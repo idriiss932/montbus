@@ -439,7 +439,7 @@ function departures(feed,ymd,stopIdxs,fromSec,limit){
   for(let c=lo;c<day.n&&out.length<limit;c++){
     if(!set.has(day.from[c])) continue;
     const tr=feed.trips[day.instTrip[day.inst[c]]];
-    out.push({stop:day.from[c],dep:day.dep[c],route:feed.routes.get(tr.route)||{short:'?',color:null,text:null},headsign:tr.headsign});
+    out.push({stop:day.from[c],dep:day.dep[c],rid:tr.route,route:feed.routes.get(tr.route)||{short:'?',color:null,text:null},headsign:tr.headsign});
   }
   return out;
 }
