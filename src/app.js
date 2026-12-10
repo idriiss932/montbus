@@ -536,7 +536,7 @@ function noStopNear(p){
   return best>E.ACCESS_RADIUS?best:null;
 }
 $('#go').onclick=async()=>{
-  if(!D) return; setNote('search'); $('#hero').hidden=true; skeleton();
+  if(!D) return; setNote('search'); $('#hero').hidden=true; $('#herotop').hidden=true; skeleton();
   const btn=$('#go'),tx=$('#gotxt'); btn.disabled=true; btn.classList.add('busy'); tx.textContent='Je cherche…';
   try{
     const a=await resolve('from'), b=await resolve('to');

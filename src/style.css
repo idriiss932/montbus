@@ -165,6 +165,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 input[type=file]{font-size:14px;max-width:100%}
 
 /* ---- illustration d'accueil ---- */
+.hero.herotop{margin:4px 0 16px}
 .hero{margin:26px 0 8px;text-align:center;color:var(--muted);animation:fade .6s .2s both}
 .hero .hmin>svg{display:block;margin:0 auto 12px;width:min(300px,80%);height:auto;overflow:visible}
 .hero .road{stroke:var(--line);stroke-width:4;stroke-linecap:round;stroke-dasharray:1 10}

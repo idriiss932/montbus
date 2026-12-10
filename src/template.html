@@ -98,6 +98,17 @@ try{apply(MBT.mode,MBT.acc);}catch(e){}
 
   <!-- ===== Itinéraire ===== -->
   <section id="v-route" class="view" role="tabpanel" aria-labelledby="tab-route">
+    <div class="hero herotop" id="herotop">
+      <div class="hmin">
+        <svg viewBox="0 0 300 96" aria-hidden="true">
+          <path class="road" d="M20 72H280" fill="none"/>
+          <circle class="stp" cx="34" cy="72" r="8"/><circle class="stp" cx="150" cy="72" r="8"/><circle class="stp" cx="266" cy="72" r="8"/>
+          <g class="bus"><rect x="8" y="22" width="52" height="34" rx="10" fill="var(--brand)"/><rect x="15" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="33" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="50" y="29" width="6" height="13" rx="2" fill="#fff" opacity=".92"/><circle cx="21" cy="57" r="5.5" fill="var(--ink)"/><circle cx="47" cy="57" r="5.5" fill="var(--ink)"/></g>
+        </svg>
+        <b id="hello">Où va-t-on ?</b>
+        <span>Saisis un départ et une arrivée : adresse, lieu ou arrêt.</span>
+      </div>
+    </div>
     <div class="card planner">
       <div class="fields">
         <span class="pin a" aria-hidden="true"></span><span class="pin b" aria-hidden="true"></span>
@@ -129,15 +140,6 @@ try{apply(MBT.mode,MBT.acc);}catch(e){}
     <div id="banner"></div>
     <div id="results" aria-live="polite"></div>
     <div class="hero" id="hero">
-      <div class="hmin">
-        <svg viewBox="0 0 300 96" aria-hidden="true">
-          <path class="road" d="M20 72H280" fill="none"/>
-          <circle class="stp" cx="34" cy="72" r="8"/><circle class="stp" cx="150" cy="72" r="8"/><circle class="stp" cx="266" cy="72" r="8"/>
-          <g class="bus"><rect x="8" y="22" width="52" height="34" rx="10" fill="var(--brand)"/><rect x="15" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="33" y="29" width="14" height="13" rx="3" fill="#fff" opacity=".92"/><rect x="50" y="29" width="6" height="13" rx="2" fill="#fff" opacity=".92"/><circle cx="21" cy="57" r="5.5" fill="var(--ink)"/><circle cx="47" cy="57" r="5.5" fill="var(--ink)"/></g>
-        </svg>
-        <b id="hello">Où va-t-on ?</b>
-        <span>Saisis un départ et une arrivée : adresse, lieu ou arrêt.</span>
-      </div>
       <div class="nearbox card" id="nearbox">
         <div class="nh"><span class="ic"><svg class="i"><use href="#i-locate"/></svg></span><div class="nt"><b id="heroline">Autour de moi</b><small id="herosub">Les prochains bus près de toi</small></div>
           <button class="btn sm" id="nearbtn" type="button">Voir</button>
