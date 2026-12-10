@@ -269,6 +269,8 @@ const fl = await p5.evaluate(() => JSON.parse(localStorage.getItem('mb_favlines'
 ok(fl.length === 1 && (await p5.getAttribute('#linelist [data-star]', 'aria-pressed')) === 'true', 'étoile d\'une ligne -> enregistrée (' + (fl[0] && fl[0].short) + ')');
 await p5.click('#linelist .lcard'); await p5.waitForSelector('#line-detail:not([hidden])');
 ok(await p5.getAttribute('#lfav', 'aria-pressed') === 'true', 'fiche de la ligne : étoile déjà allumée');
+{ await p5.waitForSelector('#tt table'); const bx = await p5.locator('#tt').boundingBox(); await p5.mouse.move(bx.x + bx.width / 2, Math.min(bx.y + 60, 400)); await p5.evaluate(() => window.scrollTo(0, 0)); await p5.mouse.wheel(0, 400); await p5.waitForTimeout(400);
+  ok(await p5.evaluate(() => window.scrollY) > 100, 'tableau des horaires : la page défile quand on glisse dessus'); }
 await p5.click('#lfav'); ok(await p5.getAttribute('#lfav', 'aria-pressed') === 'false' && (await p5.evaluate(() => JSON.parse(localStorage.getItem('mb_favlines')))).length === 0, 'étoile de la fiche : retire le favori');
 await p5.click('#lfav');
 await p5.click('#lback'); await p5.click('#tab-route'); await p5.waitForSelector('#mlrow .ml:not(.add)');
