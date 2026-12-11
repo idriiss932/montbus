@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Montauban en bus</title>
 <meta name="description" content="Itinéraires, lignes et prochains passages du réseau de bus TGM (Grand Montauban), à partir des horaires ouverts.">
-<meta name="theme-color" content="#f6f3f0">
+<meta name="theme-color" content="#f6f3f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0f14" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
@@ -35,7 +36,7 @@ function apply(mode,acc){
     s.setProperty('--brand-soft',dk?'color-mix(in srgb,'+c+' 26%,#1a1a22)':'color-mix(in srgb,'+c+' 12%,white)');
     s.setProperty('--brand-ink',dk?'color-mix(in srgb,'+c+' 50%,white)':'color-mix(in srgb,'+c+' 80%,black)');
   }
-  var m=document.querySelector('meta[name=theme-color]');if(m)m.content=dk?'#0f0f14':'#f6f3f0';
+  document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=dk?'#0f0f14':'#f6f3f0';});
   return t;
 }
 window.MBT={ACC:ACC,apply:apply,mode:get('mb_theme','auto'),acc:get('mb_accent','rose')};

@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Montauban en bus</title>
 <meta name="description" content="Itinéraires, lignes et prochains passages du réseau de bus TGM (Grand Montauban), à partir des horaires ouverts.">
-<meta name="theme-color" content="#f6f3f0">
+<meta name="theme-color" content="#f6f3f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0f14" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
@@ -35,7 +36,7 @@ function apply(mode,acc){
     s.setProperty('--brand-soft',dk?'color-mix(in srgb,'+c+' 26%,#1a1a22)':'color-mix(in srgb,'+c+' 12%,white)');
     s.setProperty('--brand-ink',dk?'color-mix(in srgb,'+c+' 50%,white)':'color-mix(in srgb,'+c+' 80%,black)');
   }
-  var m=document.querySelector('meta[name=theme-color]');if(m)m.content=dk?'#0f0f14':'#f6f3f0';
+  document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=dk?'#0f0f14':'#f6f3f0';});
   return t;
 }
 window.MBT={ACC:ACC,apply:apply,mode:get('mb_theme','auto'),acc:get('mb_accent','rose')};
@@ -237,7 +238,7 @@ try{apply(MBT.mode,MBT.acc);}catch(e){}
 
 <footer>
   <p>Application non officielle. Horaires <b>théoriques</b> issus des données ouvertes du réseau TGM (ODbL, <a href="https://transport.data.gouv.fr/datasets/gtfs-de-la-societe-de-transport-urbain-du-grand-montauban-semtm" target="_blank" rel="noopener">transport.data.gouv.fr</a>) — pas de temps réel : en cas de perturbation, vérifie <a href="https://montgm.com/info-trafic/" target="_blank" rel="noopener">montgm.com/info-trafic</a>.</p>
-  <p>Les adresses et lieux saisis sont envoyés à <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">la Base Adresse Nationale</a> (Géoplateforme) et à <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> pour les suggestions ; rien d'autre ne quitte ton appareil (détails dans l'onglet Infos). Carte : <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Version <span id="ver">54ef0157b4</span>.</p>
+  <p>Les adresses et lieux saisis sont envoyés à <a href="https://adresse.data.gouv.fr" target="_blank" rel="noopener">la Base Adresse Nationale</a> (Géoplateforme) et à <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> pour les suggestions ; rien d'autre ne quitte ton appareil (détails dans l'onglet Infos). Carte : <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Version <span id="ver">d31b881a8b</span>.</p>
 </footer>
 
 <nav class="tabbar" aria-label="Navigation principale">

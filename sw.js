@@ -1,6 +1,6 @@
-// Service worker « Montauban en bus » — 54ef0157b4 est remplacé automatiquement à chaque build (build.py).
+// Service worker « Montauban en bus » — d31b881a8b est remplacé automatiquement à chaque build (build.py).
 // Trois caches : coquille de l'appli (renouvelée à chaque version), bibliothèque de carte et horaires GTFS (conservés entre les versions).
-const BUILD='54ef0157b4';
+const BUILD='d31b881a8b';
 const SHELL='shell-'+BUILD, LIB='mb-lib';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
