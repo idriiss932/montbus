@@ -315,7 +315,6 @@ button.dep:hover{background:var(--surface-2)}button.dep:active{background:var(--
 .dep .go{width:18px;height:18px;color:var(--muted);transform:rotate(180deg)}
 .tt tr.here th,.tt tr.here td{background:var(--brand-soft)!important;color:var(--brand-ink);font-weight:800}
 .tt td.me{box-shadow:inset 0 0 0 2px var(--brand);border-radius:6px}
-.hintline{margin:8px 4px 0;font-size:12.5px;color:var(--muted)}
 .dep .line{min-width:42px;height:32px;font-size:16px}
 .dep .hs{min-width:0;line-height:1.2}
 .dep .hs b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -7,7 +7,7 @@ Application web installable (PWA) : itinéraires, lignes et prochains passages d
 - `src/` — sources
   - `template.html`, `style.css` — interface (thème clair/sombre, animations GPU, `prefers-reduced-motion`)
   - `engine.js` — lecture GTFS + calcul d'itinéraires (Connection Scan, correspondances à pied), exécuté dans un Web Worker
-  - `app.js` — interface, routage (`#itineraire`, `#lignes/<id>`, `#arrets/<clé>`), cartes, mise à jour
+  - `app/` — interface, un fichier par thème (`00-utilitaires` … `17-demarrage`), assemblés dans l'ordre du nom par `build.py` dans une seule portée : routage (`#itineraire`, `#lignes/<id>`, `#arrets/<clé>`), cartes, mise à jour
   - `sw.template.js` — service worker ; `assets/` — icônes et manifest ; `vendor/` — MapLibre GL (hébergé localement)
 - `index.html`, `sw.js`, `vendor/`, icônes, `manifest.webmanifest` — **site généré**, publié par GitHub Pages (branche `main`, dossier racine)
 - `tests/` — tests du moteur et test e2e
