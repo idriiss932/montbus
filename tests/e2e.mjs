@@ -82,10 +82,12 @@ ok(await page.inputValue('#to') === 'Piscine', 'arrivée choisie à la souris');
 // quand : fenêtre
 await page.click('#whenbtn'); await page.waitForSelector('.sheet.open');
 ok(await page.evaluate(() => document.querySelector('main').inert), 'fond inerte pendant la fenêtre (focus piégé)');
-await page.click('.sheet .days .day:nth-child(2)');         // demain
+// premier jour ouvré à venir (la fixture ne roule pas le week-end)
+const dayIdx = await page.evaluate(() => { for (let k = 1; k < 8; k++) { const wd = new Date(Date.now() + k * 864e5).getDay(); if (wd >= 1 && wd <= 5) return k + 1; } return 2; });
+await page.click('.sheet .days .day:nth-child(' + dayIdx + ')');
 await page.click('.sheet [data-q="07:30"]'); await page.waitForTimeout(700);
 await shot(page, '03-quand');
-const lbl = await page.textContent('#whenlabel'); ok(/Demain/.test(lbl) && /07:30/.test(lbl), 'libellé « quand » mis à jour : ' + lbl.replace(/\s+/g, ' '));
+const lbl = await page.textContent('#whenlabel'); ok(/07:30/.test(lbl) && !/Aujourd/.test(lbl), 'libellé « quand » mis à jour : ' + lbl.replace(/\s+/g, ' '));
 await page.keyboard.press('Escape'); await page.waitForSelector('.sheet', { state: 'detached' });
 ok(await page.evaluate(() => !document.querySelector('main').inert && document.activeElement.id === 'whenbtn'), 'fenêtre fermée (Échap), focus rendu au bouton');
 
