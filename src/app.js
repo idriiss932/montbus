@@ -580,7 +580,7 @@ function journeyHTML(j,idx,flags){
     +'<div class="tline"><div class="times">'+fmt(j.leave)+(j.leave>=86400?'<small>+1 j</small>':'')+'<span class="ar" aria-hidden="true">→</span>'+fmt(j.arrive)+(j.arrive>=86400?'<small>+1 j</small>':'')+'</div><div class="dur">'+durStr(total)+'</div></div>'
     +barHTML(j)
     +'<div class="meta"><span>'+ic('bus')+(corr>0?corr+' correspondance'+(corr>1?'s':''):'Direct')+'</span><span>'+ic('walk')+mins(walkTot)+' min à pied</span>'+ic('down').replace('class="i"','class="i chev"')+'</div></button>'
-    +'<div class="fold"><div><div class="detail">'+timelineHTML(j)+'<div class="tact"><button class="btn sm" type="button" data-act="map">'+ic('map','width:17px;height:17px')+'Voir la carte</button><button class="btn sm" type="button" data-act="share">'+ic('share','width:17px;height:17px')+'Partager</button>'+(flags.today?'<button class="btn sm" type="button" data-act="follow">'+ic('bell','width:17px;height:17px')+'Suivre</button>':'')+'</div></div></div></div></article>';
+    +'<div class="fold"><div><div class="detail">'+timelineHTML(j)+'<div class="tact"><button class="btn sm" type="button" data-act="map">'+ic('map','width:17px;height:17px')+'Voir la carte</button><button class="btn sm" type="button" data-act="share">'+ic('share','width:17px;height:17px')+'Partager</button>'+'<button class="btn sm" type="button" data-act="alarm">'+ic('alarm','width:17px;height:17px')+'Alarme</button>'+(flags.today?'<button class="btn sm" type="button" data-act="follow">'+ic('bell','width:17px;height:17px')+'Suivre</button>':'')+'</div></div></div></div></article>';
   return h;
 }
 function timelineHTML(j){
@@ -665,6 +665,7 @@ $('#results').addEventListener('click',async e=>{
   if(act.dataset.act==='map') showTripMap(card,act);
   else if(act.dataset.act==='share') shareTrip(+card.dataset.i);
   else if(act.dataset.act==='follow') startFollow(+card.dataset.i);
+  else if(act.dataset.act==='alarm') openAlarm(+card.dataset.i);
   else if(act.dataset.act==='tomorrow'){ const d=new Date(); d.setDate(d.getDate()+1); setWhen(new Date(d.getFullYear(),d.getMonth(),d.getDate(),6,0),true); $('#mode [data-m=depart]').click(); $('#go').click(); }
   else if(act.dataset.act==='later'){
     act.disabled=true; const last=Math.max(...JR.raw.map(j=>j.leave));
@@ -692,6 +693,76 @@ async function shareTrip(i){
   }catch(e){ if(e&&e.name==='AbortError') return; }
   try{ await navigator.clipboard.writeText(text+'\n'+url); toast('Trajet copié, avec son lien'); }
   catch(e){ window.prompt('Copie ce lien :',text+'\n'+url); }
+}
+// ---------- alarme avant le bus ----------
+let ALARMS=lsGet('mb_alarms',[]); if(!Array.isArray(ALARMS)) ALARMS=[];
+const alarmSave=()=>lsSet('mb_alarms',ALARMS);
+const isAndroid=/android/i.test(navigator.userAgent);
+function alarmRing(a){
+  try{ navigator.vibrate&&navigator.vibrate([400,200,400,200,800]); }catch(e){} beep(); setTimeout(beep,600);
+  toast(ic('alarm','width:18px;height:18px;vertical-align:-3px')+' '+esc(a.msg),{sticky:true});
+  try{ if('Notification' in window&&Notification.permission==='granted'){ if(REG&&REG.showNotification) REG.showNotification('Alarme bus',{body:a.msg,tag:'alarm-'+a.t,vibrate:[400,200,400],requireInteraction:true}); else new Notification('Alarme bus',{body:a.msg}); } }catch(e){}
+}
+function alarmCheck(){
+  const now=Date.now(); let ch=false;
+  for(const a of ALARMS.slice()) if(a.t<=now){ ALARMS.splice(ALARMS.indexOf(a),1); ch=true; if(now-a.t<15*60000) alarmRing(a); }
+  if(ch) alarmSave();
+}
+setInterval(alarmCheck,5000); alarmCheck();
+const icsDate=d=>d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds())+'Z';
+const icsText=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function openAlarm(i){
+  const q=JR, j=q&&q.res[i]; if(!j) return;
+  const ride=j.legs.find(l=>l.type==='ride'); if(!ride) return;
+  const at=sec=>{ const d=dateOfYmd(q.ymd); return new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,0,Math.round(sec)); };
+  const bus=at(ride.dep), stopName=D.stops[ride.from].name;
+  const msg='Bus '+ride.route.short+' à '+fmt(ride.dep)+' · '+stopName;
+  let al=new Date(bus.getTime()-(+lsGet('mb_alarm_min',5)||5)*60000), wh, wm;
+  const MIN=[5,10,15,20,30,45];
+  openSheet('<div class="sh"><h2 id="sheet-t">Alarme</h2><button class="btn" type="button" data-x data-focus>Fermer</button></div>'
+    +'<div class="alinfo">'+badge(ride.route)+'<span>départ à <b>'+fmt(ride.dep)+'</b> · '+esc(stopName)+'</span></div>'
+    +'<div class="albig"><b id="alt">--:--</b><small id="alsub"></small></div>'
+    +'<div class="quick" id="almin">'+MIN.map(m=>'<button class="chip" type="button" data-m="'+m+'" aria-pressed="false">'+m+' min avant</button>').join('')+'</div>'
+    +'<div class="wheels"><div class="wheel" id="al-h" role="spinbutton" tabindex="0" aria-label="Heure de l\'alarme" aria-valuemin="0" aria-valuemax="23"></div><span class="sep" aria-hidden="true">:</span><div class="wheel" id="al-m" role="spinbutton" tabindex="0" aria-label="Minutes de l\'alarme" aria-valuemin="0" aria-valuemax="59"></div></div>'
+    +'<div class="alact"><button class="btn pri" type="button" id="al-set">'+ic('alarm','width:19px;height:19px')+'Régler l\'alarme</button>'
+    +'<button class="btn" type="button" id="al-cal">'+ic('clock','width:19px;height:19px')+'Rappel dans l\'agenda</button></div>'
+    +'<p class="alnote" id="alnote"></p>',
+  el=>{
+    const upd=()=>{
+      const mins=Math.round((bus-al)/60000), past=al.getTime()<=Date.now(), today=ymdOfDate(al)===ymdOfDate(new Date());
+      el.querySelector('#alt').textContent=pad(al.getHours())+':'+pad(al.getMinutes());
+      el.querySelector('#alsub').textContent=(mins>0?(mins>=60?Math.floor(mins/60)+' h '+pad(mins%60)+' min':mins+' min')+' avant le bus':mins===0?'à l\'heure du bus':'après le départ du bus')+(today?'':' · '+al.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));
+      el.querySelectorAll('#almin [data-m]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===mins));
+      el.querySelector('#al-set').disabled=past||mins<0; el.querySelector('#al-cal').disabled=mins<0;
+      el.querySelector('#alnote').textContent=mins<0?'L\'alarme doit sonner avant le départ du bus.':past?'Cette heure est déjà passée.':isAndroid?'« Régler l\'alarme » ouvre l\'appli Horloge du téléphone avec l\'heure déjà remplie.':'Sur ordinateur, l\'alarme sonne tant que cette page reste ouverte.';
+    };
+    const fromWheels=()=>{ let d=new Date(al.getFullYear(),al.getMonth(),al.getDate(),al.getHours(),al.getMinutes()); if(d>bus) d=new Date(d.getTime()-86400000); al=d; upd(); };
+    wh=wheel(el.querySelector('#al-h'),24,()=>al.getHours(),h=>{ al=new Date(al.getFullYear(),al.getMonth(),al.getDate(),h,al.getMinutes()); fromWheels(); });
+    wm=wheel(el.querySelector('#al-m'),60,()=>al.getMinutes(),m=>{ al=new Date(al.getFullYear(),al.getMonth(),al.getDate(),al.getHours(),m); fromWheels(); });
+    upd();
+    el.querySelector('[data-x]').onclick=()=>closeSheet();
+    el.querySelector('#almin').onclick=e=>{ const b=e.target.closest('[data-m]'); if(!b) return; al=new Date(bus.getTime()-(+b.dataset.m)*60000); wh.go(al.getHours(),true); wm.go(al.getMinutes(),true); upd(); };
+    el.querySelector('#al-set').onclick=()=>{
+      const mins=Math.round((bus-al)/60000); lsSet('mb_alarm_min',mins>0?mins:5);
+      ALARMS.push({t:al.getTime(),msg}); alarmSave();
+      try{ if('Notification' in window&&Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+      const hhmm=pad(al.getHours())+':'+pad(al.getMinutes());
+      if(isAndroid){
+        let left=false; const onv=()=>{ if(document.hidden) left=true; }; document.addEventListener('visibilitychange',onv);
+        setTimeout(()=>{ document.removeEventListener('visibilitychange',onv); if(!left) toast('L\'Horloge ne s\'est pas ouverte ? Utilise « Rappel dans l\'agenda ».',{ms:6000}); },1800);
+        location.href='intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR='+al.getHours()+';i.android.intent.extra.alarm.MINUTES='+al.getMinutes()+';S.android.intent.extra.alarm.MESSAGE='+encodeURIComponent(msg)+';B.android.intent.extra.alarm.SKIP_UI=false;end';
+      } else { closeSheet(); toast('Alarme réglée à '+hhmm); }
+    };
+    el.querySelector('#al-cal').onclick=()=>{
+      const mins=Math.max(0,Math.round((bus-al)/60000)), end=at(j.arrive), uid='mb-'+bus.getTime()+'@montbus';
+      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Montauban en bus//FR','BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+icsDate(new Date()),'DTSTART:'+icsDate(bus),'DTEND:'+icsDate(end>bus?end:new Date(bus.getTime()+600000)),
+        'SUMMARY:'+icsText('Bus '+ride.route.short+' · '+stopName),'DESCRIPTION:'+icsText(q.a.label+' → '+q.b.label+'\nDépart '+fmt(ride.dep)+' · arrivée '+fmt(j.arrive)),
+        'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsText(msg),'TRIGGER:-PT'+mins+'M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+      const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})), a=document.createElement('a');
+      a.href=url; a.download='bus-'+ride.route.short+'.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+      toast('Ouvre le fichier téléchargé pour l\'ajouter à l\'agenda',{ms:5000});
+    };
+  });
 }
 // compte à rebours « Dans X min » tenu à jour
 setInterval(()=>{

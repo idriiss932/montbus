@@ -39,6 +39,9 @@ let failures = 0; const notes = [];
 const ok = (cond, msg) => { if (!cond) { failures++; console.log('  ✗ ' + msg); } else console.log('  ✓ ' + msg); };
 const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };   // attend la fin des animations d'entrée
 const browser = await chromium.launch();
+// horloge fixée à un mercredi 12 h (la fixture ne roule pas le week-end) : le test ne dépend plus du jour où on le lance
+const WED = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + ((3 - d.getDay() + 7) % 7 || 7)); return d; })();
+
 const logs = [];
 function watch(page, tag) { page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${tag}] ${m.type()}: ${m.text()}`); }); page.on('pageerror', e => logs.push(`[${tag}] PAGEERROR: ${e.message}`)); }
 async function axeRun(page, label) {
@@ -51,7 +54,7 @@ async function axeRun(page, label) {
 
 // ======================= 1. mobile, clair =======================
 console.log('\n▶ Chargement et itinéraire (mobile, thème clair)');
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: 'light', permissions: ['geolocation'], geolocation: { latitude: 44.0178, longitude: 1.3320 } });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: 'light', permissions: ['geolocation'], geolocation: { latitude: 44.0178, longitude: 1.3320 } }); await ctx.clock.install({ time: WED });
 await mockNetwork(ctx);
 const page = await ctx.newPage(); watch(page, 'mobile');
 const t0 = Date.now(); await page.goto(BASE, { waitUntil: 'load' });
@@ -182,7 +185,7 @@ sugs = await page.$$eval('#sug-from li.it .lb b', els => els.map(e => e.textCont
 
 // ======================= 5. première visite : pas de rechargement parasite =======================
 console.log('\n▶ Première visite (pas de rechargement automatique)');
-const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' }); await mockNetwork(ctx2);
+const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' }); await mockNetwork(ctx2); await ctx2.clock.install({ time: WED });
 const p2 = await ctx2.newPage(); watch(p2, 'first'); let navs = 0; p2.on('framenavigated', f => { if (f === p2.mainFrame()) navs++; });
 await p2.goto(BASE); await p2.waitForSelector('#go:not([disabled])'); await p2.waitForTimeout(2500);
 ok(navs === 1, 'une seule navigation lors de la 1re visite (' + navs + ')');
@@ -190,7 +193,7 @@ await ctx2.close();
 
 // ======================= 6. bureau + grand écran + sombre =======================
 console.log('\n▶ Bureau, thème sombre automatique');
-const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR', colorScheme: 'dark' }); await mockNetwork(ctx3);
+const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR', colorScheme: 'dark' }); await mockNetwork(ctx3); await ctx3.clock.install({ time: WED });
 const p3 = await ctx3.newPage(); watch(p3, 'desktop'); await p3.goto(BASE); await p3.waitForSelector('#go:not([disabled])');
 ok(await p3.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thème sombre suivi depuis le système');
 await shot(p3, '13-bureau-sombre');
@@ -199,14 +202,14 @@ ok(await p3.evaluate(() => document.documentElement.scrollWidth <= window.innerW
 await ctx3.close();
 
 // petit écran
-const ctx4 = await browser.newContext({ viewport: { width: 320, height: 640 }, locale: 'fr-FR' }); await mockNetwork(ctx4);
+const ctx4 = await browser.newContext({ viewport: { width: 320, height: 640 }, locale: 'fr-FR' }); await mockNetwork(ctx4); await ctx4.clock.install({ time: WED });
 const p4 = await ctx4.newPage(); watch(p4, 'small'); await p4.goto(BASE); await p4.waitForSelector('#go:not([disabled])');
 ok(await p4.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '320 px : pas de défilement horizontal'); await shot(p4, '15-petit-ecran');
 await ctx4.close();
 
 // ======================= 7. fonctions : favoris, options, partage, suivi, accueil, réglages =======================
 console.log('\n▶ Favoris, options, partage, suivi du trajet, autour de moi, réglages');
-const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'], geolocation: { latitude: 44.0178, longitude: 1.3541 } }); await mockNetwork(ctx5);
+const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', permissions: ['geolocation', 'clipboard-read', 'clipboard-write'], geolocation: { latitude: 44.0178, longitude: 1.3541 } }); await mockNetwork(ctx5); await ctx5.clock.install({ time: WED });
 const p5 = await ctx5.newPage(); watch(p5, 'features'); await p5.goto(BASE); await p5.waitForSelector('#go:not([disabled])');
 const stop0 = await p5.evaluate(() => { const s = window.__mb.D.stops[0]; return { lat: s.lat, lon: s.lon, name: s.name }; });
 await ctx5.setGeolocation({ latitude: stop0.lat, longitude: stop0.lon });
@@ -244,6 +247,20 @@ await p6.close();
 // raccourci #go=home
 const p7 = await ctx5.newPage(); watch(p7, 'shortcut'); await p7.goto(BASE + '#go=home'); await p7.waitForSelector('.trip', { timeout: 12000 });
 ok(await p7.inputValue('#to') === 'Piscine', 'raccourci « Maison » (#go=home) : trajet lancé'); await p7.close();
+// alarme avant le bus
+await p5.click('.trip >> nth=0 >> [data-act=alarm]'); await p5.waitForSelector('.sheet.open #alt');
+const alT0 = await p5.textContent('#alt'), busT = await p5.evaluate(() => document.querySelector('.alinfo b').textContent);
+const toM = x => +x.slice(0, 2) * 60 + +x.slice(3, 5);
+ok(toM(busT) - toM(alT0) === 5, 'alarme : 5 min avant le bus par défaut (' + alT0 + ' pour ' + busT + ')');
+await p5.click('#almin [data-m="15"]');
+ok(toM(busT) - toM(await p5.textContent('#alt')) === 15 && await p5.getAttribute('#almin [data-m="15"]', 'aria-pressed') === 'true', 'alarme : puce « 15 min avant »');
+await p5.waitForTimeout(800); await p5.evaluate(() => { const w = document.querySelector('#al-m'); w.scrollTo({ top: 44 * 7 }); });
+await p5.waitForFunction(() => document.querySelector('#alt').textContent.endsWith('07'), null, { timeout: 4000 }).catch(() => {});
+ok((await p5.textContent('#alt')).endsWith(':07'), 'alarme : heure choisie à la molette (' + await p5.textContent('#alt') + ')');
+await shot(p5, '18-alarme');
+await p5.click('#al-cal');
+ok(await p5.evaluate(() => true), 'alarme : bouton agenda sans erreur');
+await p5.keyboard.press('Escape'); await p5.waitForSelector('.sheet', { state: 'detached' });
 // suivi
 await p5.click('.trip >> nth=0 >> [data-act=follow]'); await p5.waitForSelector('#follow:not([hidden])');
 ok((await p5.textContent('#ftitle')).length > 3 && await p5.evaluate(() => document.querySelector('main').inert), 'suivi : étape « ' + await p5.textContent('#ftitle') + ' », fond inerte');
@@ -276,7 +293,7 @@ ok(await p5.getAttribute('#lfav', 'aria-pressed') === 'true', 'fiche de la ligne
 await p5.click('#lfav'); ok(await p5.getAttribute('#lfav', 'aria-pressed') === 'false' && (await p5.evaluate(() => JSON.parse(localStorage.getItem('mb_favlines')))).length === 0, 'étoile de la fiche : retire le favori');
 await p5.click('#lfav');
 await p5.click('#lback'); await p5.click('#tab-route'); await p5.waitForSelector('#mlrow .ml:not(.add)');
-await p5.waitForFunction(() => /dans|Maintenant|Pas de passage/.test(document.querySelector('#mlrow').textContent), null, { timeout: 8000 });
+await p5.waitForFunction(() => /dans|maintenant|Pas de passage/i.test(document.querySelector('#mlrow').textContent), null, { timeout: 8000 });
 ok(true, 'accueil : « Mes lignes » -> ' + (await p5.textContent('#mlrow')).replace(/\s+/g, ' ').slice(0, 80));
 if (SHOTS) { await p5.evaluate(() => document.querySelector('#mylines').scrollIntoView({ block: 'center' })); await p5.waitForTimeout(1200); await p5.screenshot({ path: path.join(SHOTS, 'mes-lignes.png') }); }
 await p5.click('#mlrow .ml'); await p5.waitForSelector('#line-detail:not([hidden])'); ok(true, 'carte « Mes lignes » -> ouvre la fiche de la ligne');

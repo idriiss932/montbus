@@ -473,3 +473,15 @@ footer p+p{margin-top:8px}
 .follow .fl time{font-variant-numeric:tabular-nums;font-size:14px;font-weight:700}
 .follow .gpsb{max-width:560px;width:100%;margin:14px auto 0}
 body.following{overflow:hidden}
+
+/* ===== alarme avant le bus ===== */
+.alinfo{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--muted);margin:0 0 6px}
+.alinfo b{color:var(--ink)}
+.albig{text-align:center;margin:4px 0 8px}
+.albig b{display:block;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--brand-ink)}
+.albig small{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-top:2px}
+.sheet .quick .chip[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.alact{display:grid;gap:8px;margin-top:10px}
+.alact .btn{justify-content:center;gap:8px}
+.alact .btn:disabled{opacity:.45}
+.alnote{font-size:12.5px;color:var(--muted);margin:10px 2px 0;text-align:center}
